@@ -3,60 +3,9 @@ import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { Colors } from '@/constants/Colors';
 import { View, Text, ActivityIndicator, Platform, TouchableOpacity } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
-// İkonsuz, sadece metin olan minimal Tab tasarımı
-function TabText({ label, focused, color }: {
-  label: string;
-  focused: boolean;
-  color: string;
-}) {
-  return (
-    <View style={{ alignItems: 'center', justifyContent: 'center', height: '100%', paddingTop: 10 }}>
-      <Text style={{
-        fontSize: 13,
-        fontWeight: focused ? '800' : '500',
-        color,
-        letterSpacing: 0.5,
-      }}>
-        {label}
-      </Text>
-    </View>
-  );
-}
-
-// Ortadaki yuvarlak '+' Butonu (Oluştur)
-function CreateButton({ onPress }: any) {
-  const { colors } = useTheme();
-  return (
-    <TouchableOpacity
-      style={{
-        top: -12,
-        justifyContent: 'center',
-        alignItems: 'center',
-      }}
-      onPress={onPress}
-      activeOpacity={0.85}
-    >
-      <View style={{
-        width: 56,
-        height: 56,
-        borderRadius: 28,
-        backgroundColor: Colors.primary,
-        justifyContent: 'center',
-        alignItems: 'center',
-        borderWidth: 4,
-        borderColor: colors.background,
-        shadowColor: Colors.primary,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.25,
-        shadowRadius: 6,
-        elevation: 5,
-      }}>
-        <Text style={{ color: '#fff', fontSize: 26, fontWeight: '300', marginTop: -2 }}>+</Text>
-      </View>
-    </TouchableOpacity>
-  );
-}
+// Removed floating CreateButton for a cleaner 1K style
 
 export default function TabLayout() {
   const { session, loading } = useAuth();
@@ -76,7 +25,7 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        headerShown: false, // Üst Header tamamen kapalı, sayfaların kendi içinde daha sade tasarlanacak
+        headerShown: false,
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: Colors.border,
@@ -89,17 +38,22 @@ export default function TabLayout() {
           shadowRadius: 8,
           elevation: 10,
         },
-        tabBarShowLabel: false, // Label'ları özel Component ile çiziyoruz
+        tabBarShowLabel: true,
         tabBarActiveTintColor: Colors.primary,
         tabBarInactiveTintColor: Colors.textMuted,
+        tabBarLabelStyle: {
+          fontSize: 10,
+          fontFamily: 'Inter_500Medium',
+          marginTop: -4,
+        },
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Ana Sayfa',
+          title: 'Anasayfa',
           tabBarIcon: ({ focused, color }) => (
-            <TabText label="Ana Sayfa" focused={focused} color={color as string} />
+            <Ionicons name={focused ? 'home' : 'home-outline'} size={24} color={color} />
           ),
         }}
       />
@@ -108,18 +62,17 @@ export default function TabLayout() {
         options={{
           title: 'Keşfet',
           tabBarIcon: ({ focused, color }) => (
-            <TabText label="Keşfet" focused={focused} color={color as string} />
+            <Ionicons name={focused ? 'search' : 'search-outline'} size={24} color={color} />
           ),
         }}
       />
       
-      {/* Ortadaki Oluştur (+) Butonu */}
       <Tabs.Screen
         name="create"
         options={{
-          title: 'Oluştur',
-          tabBarButton: (props) => (
-            <CreateButton {...props} onPress={() => router.push('/(tabs)/create')} />
+          title: 'Paylaş',
+          tabBarIcon: ({ focused, color }) => (
+            <Ionicons name={focused ? 'add-circle' : 'add-circle-outline'} size={24} color={color} />
           ),
         }}
       />
@@ -129,7 +82,7 @@ export default function TabLayout() {
         options={{
           title: 'Kitaplık',
           tabBarIcon: ({ focused, color }) => (
-            <TabText label="Kitaplık" focused={focused} color={color as string} />
+            <Ionicons name={focused ? 'library' : 'library-outline'} size={24} color={color} />
           ),
         }}
       />
@@ -138,7 +91,7 @@ export default function TabLayout() {
         options={{
           title: 'Profil',
           tabBarIcon: ({ focused, color }) => (
-            <TabText label="Profil" focused={focused} color={color as string} />
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={24} color={color} />
           ),
         }}
       />

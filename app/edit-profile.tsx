@@ -96,10 +96,10 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingTop: 60, paddingHorizontal: 24, paddingBottom: 20,
+    paddingTop: 45, paddingHorizontal: 24, paddingBottom: 16,
   },
   closeBtn: { padding: 4 },
-  title: { fontSize: 20, fontFamily: 'PlayfairDisplay_600SemiBold' },
+  title: { fontSize: 18, fontWeight: '700' },
   form: { paddingHorizontal: 24, paddingTop: 10 },
   label: { fontSize: 13, fontWeight: '600', marginBottom: 8 },
   input: {

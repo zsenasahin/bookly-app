@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
   logoEmoji: { fontSize: 44 },
   appName: {
     fontSize: 38,
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontWeight: '800',
     color: Colors.text,
     letterSpacing: -0.5,
     marginTop: 4,
@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: 'center',
     lineHeight: 24,
-    fontFamily: 'PlayfairDisplay_400Regular_Italic',
+    fontStyle: 'italic',
   },
   features: { gap: 11, marginTop: 8 },
   featureRow: {

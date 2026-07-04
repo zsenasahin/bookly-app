@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   header: { marginBottom: 40, gap: 8 },
   title: {
     fontSize: 34,
-    fontFamily: 'PlayfairDisplay_700Bold',
+    fontWeight: '800',
     color: Colors.text,
     letterSpacing: -0.5,
     lineHeight: 42,

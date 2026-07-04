@@ -117,12 +117,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 60,
+    paddingTop: 45,
     paddingHorizontal: 24,
-    paddingBottom: 20,
+    paddingBottom: 16,
   },
   closeBtn: { padding: 4 },
-  title: { fontSize: 20, fontFamily: 'PlayfairDisplay_600SemiBold' },
+  title: { fontSize: 18, fontWeight: '700' },
   
   content: { paddingHorizontal: 24, paddingTop: 20, gap: 16 },
   optionCard: {

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -15,8 +15,10 @@ import { useTheme } from '@/context/ThemeContext';
 import { searchBooksAll } from '@/lib/googleBooks';
 import { Colors } from '@/constants/Colors';
 import { Book } from '@/types';
+import { Feather } from '@expo/vector-icons';
 
 const GENRES = ['Kurgu', 'Klasikler', 'Romantik', 'Gizem', 'Bilim Kurgu', 'Kurgu Dışı'];
+const INITIAL_SHOW = 6; // İlk gösterilecek kitap sayısı
 
 export default function ExploreScreen() {
   const { colors } = useTheme();
@@ -28,11 +30,50 @@ export default function ExploreScreen() {
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
 
+  const [trending, setTrending] = useState<Book[]>([]);
+  const [classics, setClassics] = useState<Book[]>([]);
+  const [loadingInitial, setLoadingInitial] = useState(true);
+  const [showAllTrending, setShowAllTrending] = useState(false);
+  const [showAllClassics, setShowAllClassics] = useState(false);
+  const isMounted = useRef(true);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => { isMounted.current = false; };
+  }, []);
+
+  const fetchInitialData = useCallback(async () => {
+    try {
+      const [tRes, cRes] = await Promise.all([
+        searchBooksAll('bestsellers 2024', 0, 20),
+        searchBooksAll('subject:classic literature', 0, 20),
+      ]);
+      if (isMounted.current) {
+        setTrending(tRes.books);
+        setClassics(cRes.books);
+      }
+    } catch (e) {
+      console.warn('Google Books fetch error:', e);
+    } finally {
+      if (isMounted.current) {
+        setLoadingInitial(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchInitialData();
+  }, [fetchInitialData]);
+
   const doSearch = useCallback(async (searchQuery: string) => {
-    if (!searchQuery.trim()) return;
+    if (!searchQuery.trim()) {
+      setSearched(false);
+      setBooks([]);
+      return;
+    }
     setLoading(true); setBooks([]);
     try {
-      const { books: results } = await searchBooksAll(searchQuery, 0, 15);
+      const { books: results } = await searchBooksAll(searchQuery, 0, 20);
       setBooks(results);
     } catch (e) { console.error(e); }
     finally { setLoading(false); setSearched(true); }
@@ -40,22 +81,83 @@ export default function ExploreScreen() {
 
   const handleSearch = () => doSearch(query);
 
-  const renderBookCard = ({ item }: { item: Book }) => (
-    <TouchableOpacity 
-      style={[styles.bookCard, { backgroundColor: colors.surfaceElevated }]}
+  // Grid kitap kartı
+  const renderGridBook = (item: Book) => (
+    <TouchableOpacity
+      key={item.id}
+      style={styles.gridItem}
       onPress={() => router.push(`/book/${item.google_books_id}`)}
-      activeOpacity={0.8}
+      activeOpacity={0.85}
     >
-      <View style={styles.coverWrapper}>
+      <View style={styles.gridCoverWrap}>
         {item.cover_url ? (
-          <Image source={{ uri: item.cover_url }} style={styles.cover} />
+          <Image source={{ uri: item.cover_url }} style={styles.gridCover} />
         ) : (
-          <View style={[styles.cover, { backgroundColor: Colors.primaryMuted }]} />
+          <View style={[styles.gridCover, { backgroundColor: Colors.primaryMuted }]} />
         )}
       </View>
-      <View style={styles.bookInfo}>
-        <Text style={[styles.bookTitle, { color: colors.text }]} numberOfLines={2}>{item.title}</Text>
-        <Text style={[styles.bookAuthor, { color: colors.textSecondary }]} numberOfLines={1}>
+      <Text style={[styles.gridTitle, { color: colors.text }]} numberOfLines={2}>{item.title}</Text>
+      <Text style={[styles.gridAuthor, { color: colors.textSecondary }]} numberOfLines={1}>
+        {item.authors?.[0] || 'Bilinmeyen'}
+      </Text>
+    </TouchableOpacity>
+  );
+
+  // Bölüm render (ilk 6 + tümünü görüntüle)
+  const renderSection = (
+    title: string, 
+    allBooks: Book[], 
+    showAll: boolean, 
+    setShowAll: (v: boolean) => void
+  ) => {
+    const displayBooks = showAll ? allBooks : allBooks.slice(0, INITIAL_SHOW);
+    
+    return (
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
+          <TouchableOpacity onPress={() => setShowAll(!showAll)}>
+            <Text style={[styles.seeAll, { color: Colors.primary }]}>
+              {showAll ? 'KÜÇÜLT' : 'TÜMÜNÜ GÖRÜNTÜLE'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {showAll ? (
+          // Tümünü göster: Dikey grid
+          <View style={styles.fullGrid}>
+            {allBooks.map(renderGridBook)}
+          </View>
+        ) : (
+          // İlk 6: Yatay carousel
+          <ScrollView 
+            horizontal 
+            showsHorizontalScrollIndicator={false} 
+            contentContainerStyle={styles.carouselContainer}
+          >
+            {displayBooks.map(renderGridBook)}
+          </ScrollView>
+        )}
+      </View>
+    );
+  };
+
+  const renderSearchBookCard = ({ item }: { item: Book }) => (
+    <TouchableOpacity 
+      style={[styles.searchCard, { backgroundColor: colors.surfaceElevated }]}
+      onPress={() => router.push(`/book/${item.google_books_id}`)}
+      activeOpacity={0.85}
+    >
+      <View style={styles.searchCoverWrap}>
+        {item.cover_url ? (
+          <Image source={{ uri: item.cover_url }} style={styles.searchCover} />
+        ) : (
+          <View style={[styles.searchCover, { backgroundColor: Colors.primaryMuted }]} />
+        )}
+      </View>
+      <View style={styles.searchInfo}>
+        <Text style={[styles.searchTitle, { color: colors.text }]} numberOfLines={2}>{item.title}</Text>
+        <Text style={[styles.searchAuthor, { color: colors.textSecondary }]} numberOfLines={1}>
           {item.authors?.[0] || 'Bilinmeyen Yazar'}
         </Text>
       </View>
@@ -73,53 +175,53 @@ export default function ExploreScreen() {
         
         {/* Search */}
         <View style={[styles.searchBox, { backgroundColor: colors.surfaceElevated }]}>
-          <Text style={{ fontSize: 16, color: colors.textSecondary }}>🔍</Text>
+          <Feather name="search" size={20} color={colors.textSecondary} />
           <TextInput
             ref={inputRef}
             style={[styles.searchInput, { color: colors.text }]}
-            placeholder="Kitap, yazar veya ISBN ara"
+            placeholder="Kitap, yazar veya ISBN ara..."
             placeholderTextColor={colors.textSecondary}
             value={query}
-            onChangeText={setQuery}
+            onChangeText={(text) => {
+              setQuery(text);
+              if (text === '') { setSearched(false); }
+            }}
             onSubmitEditing={handleSearch}
             returnKeyType="search"
           />
+          {query.length > 0 && (
+            <TouchableOpacity onPress={() => { setQuery(''); setSearched(false); }}>
+              <Feather name="x-circle" size={18} color={colors.textSecondary} />
+            </TouchableOpacity>
+          )}
         </View>
 
-        {/* Filter & Sort */}
-        <View style={styles.actionRow}>
-          <TouchableOpacity style={[styles.actionBtn, styles.filterBtn, { backgroundColor: Colors.primary }]}>
-            <Text style={{ color: '#fff', fontSize: 14 }}>☷</Text>
-            <Text style={[styles.actionBtnText, { color: '#fff' }]}>Filtrele</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.actionBtn, styles.sortBtn, { borderColor: Colors.border }]}>
-            <Text style={{ color: colors.textSecondary, fontSize: 14 }}>≡</Text>
-            <Text style={[styles.actionBtnText, { color: colors.textSecondary }]}>Sırala</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Genres */}
+        {/* Kategoriler */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.genresRow}>
           {GENRES.map(g => (
-            <TouchableOpacity key={g} style={[styles.genreChip, { backgroundColor: colors.surfaceElevated }]}>
-              <Text style={[styles.genreText, { color: colors.text }]}>{g}</Text>
+            <TouchableOpacity 
+              key={g} 
+              style={[styles.genreChip, { backgroundColor: Colors.primarySurface }]}
+              onPress={() => { setQuery(g); doSearch(g); }}
+            >
+              <Text style={[styles.genreText, { color: Colors.primary }]}>{g}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
 
-        {/* Content */}
+        {/* İçerik */}
         {!searched && !loading ? (
           <>
-            <View style={styles.section}>
-              <View style={styles.sectionHeader}>
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>Popüler Kitaplar</Text>
-                <TouchableOpacity><Text style={[styles.seeAll, { color: Colors.primary }]}>TÜMÜ</Text></TouchableOpacity>
+            {loadingInitial ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator color={Colors.primary} size="large" />
               </View>
-              {/* Minimal Empty / Placeholder Area */}
-              <View style={styles.emptyState}>
-                 <Text style={{ color: colors.textSecondary, textAlign: 'center' }}>Arama çubuğunu kullanarak yeni kitaplar keşfedin.</Text>
+            ) : (
+              <View style={{ paddingBottom: 100 }}>
+                {renderSection('Trend Olanlar 🔥', trending, showAllTrending, setShowAllTrending)}
+                {renderSection('Klasikler 📚', classics, showAllClassics, setShowAllClassics)}
               </View>
-            </View>
+            )}
           </>
         ) : loading ? (
           <View style={styles.loadingContainer}>
@@ -127,18 +229,19 @@ export default function ExploreScreen() {
           </View>
         ) : (
           <View style={[styles.section, { paddingBottom: 100 }]}>
-             <View style={styles.sectionHeader}>
-                <Text style={[styles.sectionTitle, { color: colors.text }]}>Arama Sonuçları</Text>
-              </View>
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>Arama Sonuçları</Text>
+              <Text style={[styles.resultCount, { color: colors.textSecondary }]}>{books.length} sonuç</Text>
+            </View>
             <FlatList
               data={books}
               keyExtractor={i => i.id}
-              numColumns={2}
+              numColumns={3}
               showsVerticalScrollIndicator={false}
-              scrollEnabled={false} // Since it's inside a ScrollView
+              scrollEnabled={false} 
               columnWrapperStyle={styles.resultsGrid}
-              renderItem={renderBookCard}
-              ListEmptyComponent={<Text style={{ color: colors.textSecondary }}>Sonuç bulunamadı.</Text>}
+              renderItem={({ item }) => renderGridBook(item) as any}
+              ListEmptyComponent={<Text style={{ color: colors.textSecondary, paddingHorizontal: 24 }}>Sonuç bulunamadı.</Text>}
             />
           </View>
         )}
@@ -153,10 +256,14 @@ const styles = StyleSheet.create({
   header: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingTop: 60,
-    paddingBottom: 16,
+    paddingTop: 55,
+    paddingBottom: 20,
   },
-  headerTitle: { fontSize: 26, fontFamily: 'PlayfairDisplay_700Bold', letterSpacing: -0.5 },
+  headerTitle: { 
+    fontSize: 20, 
+    letterSpacing: 0.5,
+    fontFamily: 'Inter_700Bold',
+  },
 
   scrollContent: { paddingTop: 8 },
   
@@ -165,53 +272,73 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    height: 48,
-    borderRadius: 12,
+    height: 52,
+    borderRadius: 26,
     gap: 12,
     marginBottom: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 5,
+    elevation: 2,
   },
-  searchInput: { flex: 1, fontSize: 14 },
+  searchInput: { flex: 1, fontSize: 15 },
 
-  actionRow: {
+  genresRow: { paddingHorizontal: 24, gap: 10, marginBottom: 30 },
+  genreChip: { paddingVertical: 10, paddingHorizontal: 18, borderRadius: 20 },
+  genreText: { fontSize: 13, fontWeight: '600' },
+
+  section: { marginBottom: 36 },
+  sectionHeader: { 
+    flexDirection: 'row', 
+    justifyContent: 'space-between', 
+    alignItems: 'baseline', 
+    marginBottom: 16,
+    paddingHorizontal: 24,
+  },
+  sectionTitle: { fontSize: 18, fontFamily: 'Inter_600SemiBold', letterSpacing: -0.3 },
+  seeAll: { fontSize: 11, fontFamily: 'Inter_700Bold', letterSpacing: 0.8 },
+  resultCount: { fontSize: 13 },
+
+  carouselContainer: {
+    paddingHorizontal: 24,
+    gap: 14,
+  },
+
+  /* Grid kitap kartı */
+  gridItem: {
+    width: 110,
+    marginBottom: 16,
+  },
+  gridCoverWrap: {
+    width: 110,
+    height: 160,
+    borderRadius: 8,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 2, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 4,
+    marginBottom: 8,
+    backgroundColor: '#fff',
+  },
+  gridCover: { width: '100%', height: '100%' },
+  gridTitle: { fontSize: 12, fontFamily: 'Inter_600SemiBold', marginBottom: 2 },
+  gridAuthor: { fontSize: 11, fontFamily: 'Inter_400Regular' },
+
+  /* Tümünü görüntüle grid */
+  fullGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     paddingHorizontal: 24,
     gap: 12,
-    marginBottom: 20,
-  },
-  actionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    gap: 6,
-  },
-  filterBtn: {},
-  sortBtn: { borderWidth: 1 },
-  actionBtnText: { fontSize: 13, fontWeight: '600' },
-
-  genresRow: { paddingHorizontal: 24, gap: 10, marginBottom: 28 },
-  genreChip: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: 20 },
-  genreText: { fontSize: 13, fontWeight: '500' },
-
-  section: { paddingHorizontal: 24, marginBottom: 36 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 16 },
-  sectionTitle: { fontSize: 20, fontFamily: 'PlayfairDisplay_600SemiBold', letterSpacing: -0.5 },
-  seeAll: { fontSize: 11, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
-
-  emptyState: {
-    padding: 30,
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-    borderStyle: 'dashed',
-    borderRadius: 12,
-    alignItems: 'center'
   },
 
-  resultsGrid: { gap: 16, marginBottom: 16 },
-  
-  /* Minimal Book Card */
-  bookCard: {
+  resultsGrid: { gap: 12, paddingHorizontal: 24, marginBottom: 4 },
+
+  /* Arama sonucu kartı */
+  searchCard: {
     flex: 1,
     flexDirection: 'row',
     padding: 10,
@@ -219,16 +346,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  coverWrapper: {
+  searchCoverWrap: {
     width: 50,
     height: 75,
     borderRadius: 6,
     overflow: 'hidden',
   },
-  cover: { width: '100%', height: '100%' },
-  bookInfo: { flex: 1 },
-  bookTitle: { fontSize: 13, fontWeight: '700', marginBottom: 2 },
-  bookAuthor: { fontSize: 11 },
+  searchCover: { width: '100%', height: '100%' },
+  searchInfo: { flex: 1 },
+  searchTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', marginBottom: 2 },
+  searchAuthor: { fontSize: 11, fontFamily: 'Inter_400Regular' },
 
   loadingContainer: { flex: 1, alignItems: 'center', paddingTop: 60 },
 });

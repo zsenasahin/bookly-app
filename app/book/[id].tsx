@@ -24,10 +24,10 @@ import {
   Book,
   ReadingStatus,
   STATUS_LABELS,
-  STATUS_COLORS,
   STATUS_EMOJI,
   UserBook,
 } from '@/types';
+import { Feather, Ionicons } from '@expo/vector-icons';
 
 const ALL_STATUSES: ReadingStatus[] = ['want_to_read', 'reading', 'completed', 'abandoned'];
 
@@ -41,9 +41,14 @@ export default function BookDetailScreen() {
   const [userBook, setUserBook] = useState<UserBook | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [showNoteModal, setShowNoteModal] = useState(false);
   const [noteText, setNoteText] = useState('');
+  
+  // New quote state
+  const [quoteText, setQuoteText] = useState('');
+  const [savingQuote, setSavingQuote] = useState(false);
 
   const fetchData = useCallback(async () => {
     if (!id || !user) return;
@@ -85,6 +90,7 @@ export default function BookDetailScreen() {
     setSaving(true);
     setShowStatusModal(false);
     await saveBookToDb(book);
+    
     if (userBook) {
       const { data } = await supabase
         .from('user_books')
@@ -115,6 +121,34 @@ export default function BookDetailScreen() {
     setSaving(false);
   };
 
+  const handleRatingChange = async (rating: number) => {
+    if (!book || !user) return;
+    await saveBookToDb(book);
+    
+    // Ensure userBook exists
+    if (userBook) {
+      const { data } = await supabase
+        .from('user_books')
+        .update({ rating })
+        .eq('id', userBook.id)
+        .select()
+        .single();
+      if (data) setUserBook(data);
+    } else {
+      const { data } = await supabase
+        .from('user_books')
+        .insert({
+          user_id: user.id,
+          book_id: book.google_books_id,
+          status: 'want_to_read',
+          rating
+        })
+        .select()
+        .single();
+      if (data) setUserBook(data);
+    }
+  };
+
   const handleSaveNote = async () => {
     if (!userBook) return;
     const { data } = await supabase
@@ -127,24 +161,33 @@ export default function BookDetailScreen() {
     setShowNoteModal(false);
   };
 
-  const handleRemoveFromLibrary = () => {
-    Alert.alert('Kütüphaneden Kaldır', 'Bu kitabı kaldırmak istediğinize emin misiniz?', [
-      { text: 'İptal', style: 'cancel' },
-      {
-        text: 'Kaldır',
-        style: 'destructive',
-        onPress: async () => {
-          if (!userBook) return;
-          await supabase.from('user_books').delete().eq('id', userBook.id);
-          setUserBook(null);
-        },
-      },
-    ]);
+  const handleSaveQuote = async () => {
+    if (!user || !book || !quoteText.trim()) return;
+    setSavingQuote(true);
+    await saveBookToDb(book);
+    
+    const { error } = await supabase
+      .from('posts')
+      .insert({
+        user_id: user.id,
+        book_id: book.google_books_id,
+        book_title: book.title,
+        type: 'quote',
+        content: quoteText.trim()
+      });
+      
+    if (error) {
+      Alert.alert('Hata', 'Alıntı paylaşılamadı.');
+    } else {
+      Alert.alert('Başarılı', 'Alıntınız profilde paylaşıldı!');
+      setQuoteText('');
+    }
+    setSavingQuote(false);
   };
 
   if (loading) {
     return (
-      <View style={[styles.centered, { backgroundColor: colors.background }]}>
+      <View style={[styles.centered, { backgroundColor: '#FAF8F5' }]}>
         <ActivityIndicator color={Colors.primary} size="large" />
       </View>
     );
@@ -152,222 +195,168 @@ export default function BookDetailScreen() {
 
   if (!book) {
     return (
-      <View style={[styles.centered, { backgroundColor: colors.background }]}>
+      <View style={[styles.centered, { backgroundColor: '#FAF8F5' }]}>
         <Text style={[styles.errorText, { color: colors.text }]}>Kitap bulunamadı</Text>
         <TouchableOpacity onPress={() => router.back()}>
-          <Text style={{ color: Colors.primary, marginTop: 14, fontWeight: '600' }}>← Geri Dön</Text>
+          <Text style={{ color: Colors.primary, marginTop: 14, fontFamily: 'Inter_600SemiBold' }}>← Geri Dön</Text>
         </TouchableOpacity>
       </View>
     );
   }
 
-  const placeholderColors = ['#2D5A3D', '#7A2535', '#B8792A', '#6B4F3A'];
-  const coverBg = placeholderColors[book.title.charCodeAt(0) % placeholderColors.length];
+  const startDate = userBook?.started_at ? new Date(userBook.started_at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Belirtilmedi';
+  const endDate = userBook?.finished_at ? new Date(userBook.finished_at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Devam ediyor';
+  const currentRating = userBook?.rating || 0;
 
   return (
     <>
-      <ScrollView
-        style={[styles.container, { backgroundColor: colors.background }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Back */}
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Text style={[styles.backText, { color: Colors.primary }]}>← Geri</Text>
-        </TouchableOpacity>
+      <ScrollView style={[styles.container, { backgroundColor: '#FAF8F5' }]} showsVerticalScrollIndicator={false}>
+        {/* Premium Top Bar */}
+        <View style={styles.topBar}>
+          <TouchableOpacity style={styles.circleBtn} onPress={() => router.back()}>
+            <Feather name="chevron-left" size={24} color={Colors.primary} />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.circleBtn} onPress={() => setShowStatusModal(true)}>
+            <Feather name="more-horizontal" size={24} color={Colors.primary} />
+          </TouchableOpacity>
+        </View>
 
-        {/* Hero — cover + info */}
-        <View style={styles.hero}>
+        {/* Hero Section */}
+        <View style={styles.heroSection}>
           <View style={styles.coverWrapper}>
             {book.cover_url ? (
-              <Image source={{ uri: book.cover_url }} style={styles.cover} resizeMode="cover" />
+               <Image source={{ uri: book.cover_url }} style={styles.coverImage} resizeMode="cover" />
             ) : (
-              <View style={[styles.coverPlaceholder, { backgroundColor: coverBg }]}>
-                <Text style={styles.coverPlaceholderLetter}>{book.title.charAt(0)}</Text>
-              </View>
+               <View style={[styles.coverImage, { backgroundColor: Colors.primaryMuted }]} />
             )}
           </View>
-
+          
           <View style={styles.heroInfo}>
-            <Text style={[styles.bookTitle, { color: colors.text }]}>{book.title}</Text>
-            {book.authors.length > 0 && (
-              <Text style={[styles.bookAuthor, { color: Colors.primary }]}>
-                {book.authors.join(', ')}
-              </Text>
-            )}
-            <View style={styles.metaRow}>
-              {book.page_count && (
-                <View style={[styles.metaBadge, { backgroundColor: Colors.primarySurface }]}>
-                  <Text style={[styles.metaText, { color: Colors.primary }]}>
-                    📄 {book.page_count} sayfa
-                  </Text>
+            <Text style={styles.title} numberOfLines={3}>{book.title}</Text>
+            <Text style={styles.author}>{book.authors?.[0] || 'Bilinmeyen Yazar'}</Text>
+            
+            {/* Interactive Star Rating */}
+            <View style={styles.ratingRow}>
+              {[1, 2, 3, 4, 5].map((s) => (
+                <TouchableOpacity key={s} onPress={() => handleRatingChange(s)} activeOpacity={0.7} style={{ padding: 2 }}>
+                  <Ionicons name={s <= currentRating ? "star" : "star-outline"} size={22} color={s <= currentRating ? Colors.accent : Colors.primaryMuted} />
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <View style={styles.genreTags}>
+              {book.categories?.slice(0, 2).map((cat, i) => (
+                <View key={i} style={styles.genreTag}>
+                  <Text style={styles.genreTagText}>{cat}</Text>
                 </View>
-              )}
-              {book.published_date && (
-                <View style={[styles.metaBadge, { backgroundColor: Colors.accentSurface }]}>
-                  <Text style={[styles.metaText, { color: Colors.accent }]}>
-                    🗓 {book.published_date.slice(0, 4)}
-                  </Text>
-                </View>
-              )}
-              {book.language && (
-                <View style={[styles.metaBadge, { backgroundColor: Colors.surfaceElevated }]}>
-                  <Text style={[styles.metaText, { color: Colors.textSecondary }]}>
-                    🌐 {book.language.toUpperCase()}
-                  </Text>
-                </View>
-              )}
+              ))}
             </View>
           </View>
         </View>
 
-        {/* Category chips */}
-        {book.categories && book.categories.length > 0 && (
-          <View style={styles.categoriesRow}>
-            {book.categories.slice(0, 4).map((cat, i) => (
-              <View key={i} style={[styles.categoryBadge, { backgroundColor: Colors.accentSurface, borderColor: Colors.border }]}>
-                <Text style={[styles.categoryBadgeText, { color: Colors.accentDark }]}>{cat}</Text>
-              </View>
-            ))}
+        {/* Dates & Format Row */}
+        <View style={styles.datesRow}>
+          <View style={styles.dateCol}>
+            <Feather name="calendar" size={18} color={Colors.primaryMuted} style={{ marginBottom: 4 }} />
+            <Text style={styles.dateLabel}>Başlangıç</Text>
+            <Text style={styles.dateValue}>{startDate}</Text>
           </View>
-        )}
+          <View style={styles.dateDivider} />
+          <View style={styles.dateCol}>
+            <Feather name="calendar" size={18} color={Colors.primaryMuted} style={{ marginBottom: 4 }} />
+            <Text style={styles.dateLabel}>Bitiş</Text>
+            <Text style={styles.dateValue}>{endDate}</Text>
+          </View>
+          <View style={styles.dateDivider} />
+          <View style={styles.dateCol}>
+            <Feather name="book-open" size={18} color={Colors.primaryMuted} style={{ marginBottom: 4 }} />
+            <Text style={styles.dateLabel}>Sayfa</Text>
+            <Text style={styles.dateValue}>{book.page_count || '?'}</Text>
+          </View>
+        </View>
 
-        {/* Library status */}
-        <View style={styles.actionSection}>
-          {userBook ? (
-            <View style={styles.statusActions}>
-              <View
-                style={[
-                  styles.currentStatus,
-                  { backgroundColor: STATUS_COLORS[userBook.status] + '18', borderColor: STATUS_COLORS[userBook.status] + '60' },
-                ]}
-              >
-                <Text style={{ fontSize: 20 }}>{STATUS_EMOJI[userBook.status]}</Text>
-                <Text style={[styles.currentStatusLabel, { color: STATUS_COLORS[userBook.status] }]}>
-                  {STATUS_LABELS[userBook.status]}
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={[styles.changeStatusBtn, { backgroundColor: Colors.primarySurface, borderColor: Colors.border }]}
-                onPress={() => setShowStatusModal(true)}
-              >
-                <Text style={[styles.changeStatusText, { color: Colors.primary }]}>Durumu Değiştir</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={handleRemoveFromLibrary}>
-                <Text style={[styles.removeText, { color: Colors.secondary }]}>Kütüphaneden Kaldır</Text>
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <TouchableOpacity
-              style={[styles.addBtn, { backgroundColor: Colors.primary }]}
-              onPress={() => setShowStatusModal(true)}
-              disabled={saving}
-              activeOpacity={0.85}
-            >
-              {saving ? (
-                <ActivityIndicator color="#FFF" size="small" />
-              ) : (
-                <Text style={styles.addBtnText}>+ Kütüphaneye Ekle</Text>
-              )}
+        {/* Notes & Reflections */}
+        <View style={styles.sectionContainer}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <Text style={styles.sectionHeader}>NOTLAR & İNCELEME</Text>
+            <TouchableOpacity onPress={() => setShowNoteModal(true)}>
+              <Feather name="edit-2" size={16} color={Colors.primary} />
             </TouchableOpacity>
-          )}
+          </View>
+          
+          <TouchableOpacity 
+            style={styles.notesCard}
+            onPress={() => setShowNoteModal(true)}
+            activeOpacity={0.8}
+          >
+            {userBook?.notes ? (
+              <Text style={styles.notesText}>{userBook.notes}</Text>
+            ) : (
+               <Text style={[styles.notesText, { color: Colors.textMuted }]}>
+                  Bu kitap hakkında düşüncelerinizi, hislerinizi ve değerlendirmelerinizi buraya yazabilirsiniz...
+               </Text>
+            )}
+            <Feather name="feather" size={24} color={Colors.primaryMuted} style={{ position: 'absolute', bottom: 12, right: 12, opacity: 0.3 }} />
+          </TouchableOpacity>
         </View>
 
-        {/* Synopsis */}
+        {/* Favorite Quotes */}
+        <View style={styles.sectionContainer}>
+           <Text style={styles.sectionHeader}>ALINTI PAYLAŞ</Text>
+           <View style={styles.quotesCard}>
+              <Text style={styles.quotesMark}>“</Text>
+              <TextInput 
+                style={styles.quoteInput}
+                placeholder="Kitaptan güzel bir alıntıyı profilinde paylaş..."
+                placeholderTextColor={Colors.primaryMuted}
+                multiline
+                value={quoteText}
+                onChangeText={setQuoteText}
+              />
+              <TouchableOpacity 
+                style={[styles.shareBtn, (!quoteText.trim() || savingQuote) && { opacity: 0.5 }]} 
+                onPress={handleSaveQuote}
+                disabled={!quoteText.trim() || savingQuote}
+              >
+                 {savingQuote ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.shareBtnText}>Paylaş</Text>}
+              </TouchableOpacity>
+           </View>
+        </View>
+
+        {/* Description */}
         {book.description && (
-          <View style={[styles.section, { borderTopColor: Colors.borderLight }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Hakkında</Text>
-            <Text style={[styles.description, { color: colors.textSecondary }]}>
-              {book.description.replace(/<[^>]*>/g, '')}
-            </Text>
+          <View style={styles.sectionContainer}>
+            <Text style={styles.sectionHeader}>AÇIKLAMA</Text>
+            <Text style={styles.descText}>{book.description.replace(/<[^>]+>/g, '')}</Text>
           </View>
         )}
 
-        {/* Publisher info */}
-        {book.publisher && (
-          <View style={[styles.section, { borderTopColor: Colors.borderLight }]}>
-            <Text style={[styles.sectionTitle, { color: colors.text }]}>Yayın Bilgileri</Text>
-            <View style={[styles.infoBox, { backgroundColor: colors.surface, borderColor: Colors.border }]}>
-              <View style={styles.infoRow}>
-                <Text style={[styles.infoLabel, { color: colors.textMuted }]}>Yayınevi</Text>
-                <Text style={[styles.infoValue, { color: colors.text }]}>{book.publisher}</Text>
-              </View>
-              {book.isbn && (
-                <View style={[styles.infoRow, { borderTopWidth: 1, borderTopColor: Colors.borderLight }]}>
-                  <Text style={[styles.infoLabel, { color: colors.textMuted }]}>ISBN</Text>
-                  <Text style={[styles.infoValue, { color: colors.text }]}>{book.isbn}</Text>
-                </View>
-              )}
-            </View>
-          </View>
-        )}
-
-        {/* Notes */}
-        {userBook && (
-          <View style={[styles.section, { borderTopColor: Colors.borderLight }]}>
-            <View style={styles.noteHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]}>📝 Notlarım</Text>
-              <TouchableOpacity
-                onPress={() => { setNoteText(userBook.notes ?? ''); setShowNoteModal(true); }}
-              >
-                <Text style={[styles.editNote, { color: Colors.primary }]}>
-                  {userBook.notes ? 'Düzenle' : '+ Not Ekle'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-            {userBook.notes ? (
-              <View style={[styles.noteBox, { backgroundColor: Colors.accentSurface, borderColor: Colors.border }]}>
-                <Text style={[styles.noteText, { color: colors.text }]}>{userBook.notes}</Text>
-              </View>
-            ) : (
-              <TouchableOpacity
-                style={[styles.addNoteBtn, { borderColor: Colors.border }]}
-                onPress={() => { setNoteText(''); setShowNoteModal(true); }}
-              >
-                <Text style={[styles.addNoteBtnText, { color: colors.textMuted }]}>
-                  Bu kitap hakkında düşüncelerinizi yazın...
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        )}
-
-        <View style={{ height: 56 }} />
+        <View style={{ height: 60 }} />
       </ScrollView>
 
       {/* Note modal */}
-      <Modal
-        visible={showNoteModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowNoteModal(false)}
-      >
+      <Modal visible={showNoteModal} transparent animationType="slide" onRequestClose={() => setShowNoteModal(false)}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
           <Pressable style={styles.modalOverlay} onPress={() => setShowNoteModal(false)}>
-            <Pressable style={[styles.modalSheet, { backgroundColor: colors.surface }]}>
+            <Pressable style={[styles.modalSheet, { backgroundColor: '#FAF8F5' }]}>
               <View style={[styles.modalHandle, { backgroundColor: Colors.border }]} />
-              <Text style={[styles.modalTitle, { color: colors.text }]}>📝 Not Ekle</Text>
+              <Text style={[styles.modalTitle, { color: Colors.primary }]}>📝 Not & İnceleme Ekle</Text>
               <TextInput
-                style={[styles.noteInput, { backgroundColor: Colors.surfaceElevated, color: colors.text, borderColor: Colors.border }]}
+                style={[styles.noteInput, { backgroundColor: '#fff', color: colors.text, borderColor: Colors.border }]}
                 value={noteText}
                 onChangeText={setNoteText}
-                placeholder="Kitap hakkında düşüncelerinizi yazın..."
+                placeholder="Bu kitap sana ne hissettirdi?..."
                 placeholderTextColor={Colors.textMuted}
                 multiline
-                numberOfLines={5}
+                numberOfLines={6}
                 textAlignVertical="top"
                 autoFocus
               />
               <View style={styles.noteActions}>
-                <TouchableOpacity
-                  style={[styles.noteCancelBtn, { borderColor: Colors.border }]}
-                  onPress={() => setShowNoteModal(false)}
-                >
-                  <Text style={[styles.noteCancelText, { color: colors.textSecondary }]}>İptal</Text>
+                <TouchableOpacity style={styles.noteCancelBtn} onPress={() => setShowNoteModal(false)}>
+                  <Text style={styles.noteCancelText}>İptal</Text>
                 </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.noteSaveBtn, { backgroundColor: Colors.primary }]}
-                  onPress={handleSaveNote}
-                >
+                <TouchableOpacity style={styles.noteSaveBtn} onPress={handleSaveNote}>
                   <Text style={styles.noteSaveText}>Kaydet</Text>
                 </TouchableOpacity>
               </View>
@@ -377,16 +366,11 @@ export default function BookDetailScreen() {
       </Modal>
 
       {/* Status modal */}
-      <Modal
-        visible={showStatusModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowStatusModal(false)}
-      >
+      <Modal visible={showStatusModal} transparent animationType="fade" onRequestClose={() => setShowStatusModal(false)}>
         <Pressable style={styles.modalOverlay} onPress={() => setShowStatusModal(false)}>
-          <View style={[styles.modalSheet, { backgroundColor: colors.surface }]}>
+          <View style={[styles.modalSheet, { backgroundColor: '#FAF8F5' }]}>
             <View style={[styles.modalHandle, { backgroundColor: Colors.border }]} />
-            <Text style={[styles.modalTitle, { color: colors.text }]}>Okuma Durumu</Text>
+            <Text style={[styles.modalTitle, { color: Colors.primary, marginBottom: 20 }]}>Rafı Değiştir</Text>
             <View style={styles.statusOptions}>
               {ALL_STATUSES.map((status) => {
                 const isSelected = userBook?.status === status;
@@ -395,28 +379,16 @@ export default function BookDetailScreen() {
                     key={status}
                     style={[
                       styles.statusOption,
-                      {
-                        backgroundColor: isSelected
-                          ? STATUS_COLORS[status] + '18'
-                          : Colors.surfaceElevated,
-                        borderColor: isSelected ? STATUS_COLORS[status] : Colors.border,
-                      },
+                      isSelected && styles.statusOptionSelected,
                     ]}
                     onPress={() => handleStatusChange(status)}
                     activeOpacity={0.8}
                   >
-                    <Text style={{ fontSize: 22 }}>{STATUS_EMOJI[status]}</Text>
-                    <Text
-                      style={[
-                        styles.statusOptionLabel,
-                        { color: isSelected ? STATUS_COLORS[status] : colors.text },
-                      ]}
-                    >
+                    <Text style={{ fontSize: 20 }}>{STATUS_EMOJI[status]}</Text>
+                    <Text style={[styles.statusOptionLabel, isSelected && { color: Colors.primary, fontFamily: 'Inter_700Bold' }]}>
                       {STATUS_LABELS[status]}
                     </Text>
-                    {isSelected && (
-                      <Text style={{ color: STATUS_COLORS[status], fontSize: 18 }}>✓</Text>
-                    )}
+                    {isSelected && <Feather name="check" size={20} color={Colors.primary} />}
                   </TouchableOpacity>
                 );
               })}
@@ -431,202 +403,255 @@ export default function BookDetailScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  errorText: { fontSize: 16, fontFamily: 'PlayfairDisplay_400Regular' },
-  backBtn: { paddingHorizontal: 22, paddingTop: 62, paddingBottom: 14 },
-  backText: { fontSize: 16, fontWeight: '600' },
-
-  // Hero
-  hero: {
-    paddingHorizontal: 22,
-    flexDirection: 'row',
-    gap: 20,
-    alignItems: 'flex-start',
-    marginBottom: 12,
-  },
-  coverWrapper: {
-    width: 118,
-    height: 176,
-    borderRadius: 14,
-    overflow: 'hidden',
-    flexShrink: 0,
-    shadowColor: '#1C1917',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
-    elevation: 12,
-  },
-  cover: { width: '100%', height: '100%' },
-  coverPlaceholder: {
-    width: '100%',
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  coverPlaceholderLetter: {
-    color: 'rgba(255,255,255,0.9)',
-    fontSize: 52,
-    fontFamily: 'PlayfairDisplay_700Bold',
-  },
-  heroInfo: { flex: 1, paddingTop: 4, gap: 8 },
-  bookTitle: {
-    fontSize: 19,
-    fontFamily: 'PlayfairDisplay_700Bold',
-    lineHeight: 26,
-    letterSpacing: -0.2,
-  },
-  bookAuthor: { fontSize: 14, fontWeight: '600' },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-  metaBadge: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 8 },
-  metaText: { fontSize: 11, fontWeight: '600' },
-
-  // Categories
-  categoriesRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    paddingHorizontal: 22,
-    marginBottom: 8,
-  },
-  categoryBadge: {
-    paddingVertical: 5,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  categoryBadgeText: { fontSize: 11, fontWeight: '600' },
-
-  // Action
-  actionSection: { paddingHorizontal: 22, marginTop: 16, marginBottom: 4 },
-  addBtn: {
-    paddingVertical: 16,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  addBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 16 },
-  statusActions: { gap: 12 },
-  currentStatus: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    borderRadius: 14,
-    borderWidth: 1.5,
-  },
-  currentStatusLabel: { fontSize: 15, fontWeight: '700' },
-  changeStatusBtn: {
-    paddingVertical: 13,
-    paddingHorizontal: 20,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  changeStatusText: { fontSize: 14, fontWeight: '600' },
-  removeText: { textAlign: 'center', fontSize: 13, fontWeight: '500', paddingVertical: 4 },
-
-  // Section
-  section: {
-    marginTop: 24,
-    paddingTop: 24,
-    paddingHorizontal: 22,
-    borderTopWidth: 1,
-    gap: 12,
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontFamily: 'PlayfairDisplay_600SemiBold',
-  },
-  description: { fontSize: 14, lineHeight: 24 },
-  infoBox: {
-    borderRadius: 14,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  infoRow: {
+  errorText: { fontSize: 16, fontFamily: 'Inter_400Regular' },
+  
+  topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 55,
+    paddingBottom: 10,
+  },
+  circleBtn: {
+    width: 40, height: 40,
+    borderRadius: 20,
+    backgroundColor: '#fff',
     alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 5,
+    elevation: 2,
+  },
+
+  heroSection: {
+    flexDirection: 'row',
+    paddingHorizontal: 24,
+    gap: 20,
+    marginTop: 10,
+    marginBottom: 24,
+  },
+  coverWrapper: {
+    width: 130,
+    height: 195,
+    borderRadius: 8,
+    shadowColor: '#000',
+    shadowOffset: { width: 4, height: 8 },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  coverImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 8,
+  },
+  heroInfo: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  title: {
+    fontSize: 22,
+    fontFamily: 'Inter_700Bold',
+    color: '#2C231F',
+    marginBottom: 8,
+    lineHeight: 28,
+  },
+  author: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    color: '#665A53',
+    marginBottom: 12,
+  },
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 16,
+  },
+  genreTags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  genreTag: {
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    backgroundColor: '#EBE3D5',
+    borderRadius: 6,
+  },
+  genreTagText: {
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#665A53',
+  },
+
+  datesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: '#E8E1D7',
+    marginHorizontal: 24,
+    borderRadius: 12,
     paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: 20,
+    marginBottom: 30,
   },
-  infoLabel: { fontSize: 13 },
-  infoValue: { fontSize: 13, fontWeight: '600', flex: 1, textAlign: 'right' },
-
-  // Notes
-  noteHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  editNote: { fontSize: 13, fontWeight: '600' },
-  noteBox: { padding: 16, borderRadius: 14, borderWidth: 1 },
-  noteText: { fontSize: 14, lineHeight: 22 },
-  addNoteBtn: {
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderRadius: 14,
-    padding: 18,
+  dateCol: {
     alignItems: 'center',
   },
-  addNoteBtnText: { fontSize: 14 },
+  dateLabel: {
+    fontSize: 10,
+    color: '#8A7B72',
+    fontFamily: 'Inter_600SemiBold',
+    marginBottom: 2,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  dateValue: {
+    fontSize: 12,
+    color: '#2C231F',
+    fontFamily: 'Inter_500Medium',
+  },
+  dateDivider: {
+    width: 1,
+    height: 30,
+    backgroundColor: '#E8E1D7',
+  },
 
-  // Modal
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(28,25,23,0.5)', justifyContent: 'flex-end' },
+  sectionContainer: {
+    paddingHorizontal: 24,
+    marginBottom: 28,
+  },
+  sectionHeader: {
+    fontSize: 12,
+    fontFamily: 'Inter_700Bold',
+    color: '#2C231F',
+    letterSpacing: 1.5,
+    marginBottom: 12,
+  },
+  
+  notesCard: {
+    backgroundColor: '#F4EFE6',
+    borderRadius: 12,
+    padding: 20,
+    minHeight: 120,
+  },
+  notesText: {
+    fontSize: 15,
+    color: '#2C231F',
+    lineHeight: 24,
+    fontFamily: 'Inter_400Regular',
+    fontStyle: 'italic',
+  },
+
+  quotesCard: {
+    backgroundColor: '#FAEDDF',
+    borderRadius: 12,
+    padding: 20,
+  },
+  quotesMark: {
+    fontSize: 40,
+    color: Colors.secondaryDark,
+    opacity: 0.2,
+    position: 'absolute',
+    top: 10,
+    left: 15,
+    lineHeight: 40,
+    fontFamily: 'Inter_700Bold',
+  },
+  quoteInput: {
+    fontSize: 14,
+    color: '#2C231F',
+    lineHeight: 22,
+    fontFamily: 'Inter_400Regular',
+    fontStyle: 'italic',
+    paddingLeft: 16,
+    marginTop: 10,
+    minHeight: 60,
+  },
+  shareBtn: {
+    alignSelf: 'flex-end',
+    backgroundColor: Colors.secondaryDark,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 16,
+    marginTop: 12,
+  },
+  shareBtnText: {
+    color: '#fff',
+    fontFamily: 'Inter_600SemiBold',
+    fontSize: 12,
+  },
+
+  descText: {
+    fontSize: 14,
+    color: '#665A53',
+    lineHeight: 22,
+    fontFamily: 'Inter_400Regular',
+  },
+
+  // Modals
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
   modalSheet: {
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     padding: 24,
     paddingBottom: 44,
-    gap: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
-    elevation: 20,
   },
   modalHandle: {
-    width: 40,
-    height: 4,
+    width: 40, height: 4,
     borderRadius: 2,
     alignSelf: 'center',
-    marginBottom: 8,
+    marginBottom: 20,
   },
   modalTitle: {
     fontSize: 18,
-    fontFamily: 'PlayfairDisplay_600SemiBold',
+    fontFamily: 'Inter_600SemiBold',
     textAlign: 'center',
+    marginBottom: 16,
   },
-  statusOptions: { gap: 10 },
-  statusOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    padding: 16,
-    borderRadius: 14,
-    borderWidth: 1.5,
-  },
-  statusOptionLabel: { flex: 1, fontSize: 15, fontWeight: '600' },
-
-  // Note input
+  
   noteInput: {
-    borderWidth: 1.5,
-    borderRadius: 14,
-    padding: 14,
-    fontSize: 14,
-    lineHeight: 22,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 16,
+    fontSize: 15,
+    lineHeight: 24,
+    fontFamily: 'Inter_400Regular',
     minHeight: 120,
+    marginBottom: 20,
   },
-  noteActions: { flexDirection: 'row', gap: 10 },
+  noteActions: { flexDirection: 'row', gap: 12 },
   noteCancelBtn: {
     flex: 1,
     paddingVertical: 14,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
+    borderColor: Colors.border,
     alignItems: 'center',
   },
-  noteCancelText: { fontWeight: '600', fontSize: 14 },
-  noteSaveBtn: { flex: 2, paddingVertical: 14, borderRadius: 14, alignItems: 'center' },
-  noteSaveText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  noteCancelText: { fontFamily: 'Inter_600SemiBold', fontSize: 14, color: Colors.textSecondary },
+  noteSaveBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, backgroundColor: Colors.primary, alignItems: 'center' },
+  noteSaveText: { color: '#fff', fontFamily: 'Inter_700Bold', fontSize: 14 },
+
+  statusOptions: { gap: 12 },
+  statusOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    padding: 16,
+    borderRadius: 12,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#E8E1D7',
+  },
+  statusOptionSelected: {
+    backgroundColor: '#EBE3D5',
+    borderColor: Colors.primaryLight,
+  },
+  statusOptionLabel: { flex: 1, fontSize: 15, color: '#665A53', fontFamily: 'Inter_500Medium' },
 });
