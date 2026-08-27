@@ -9,16 +9,37 @@ import { useAuth } from '@/context/AuthContext';
 export default function CreateScreen() {
   const router = useRouter();
   const { colors } = useTheme();
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
+
+  // Guest guard
+  if (isGuest) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#FAF8F5', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 }}>
+        <Text style={{ fontSize: 40, marginBottom: 20 }}>✍️</Text>
+        <Text style={{ fontSize: 20, fontWeight: '700', color: '#3E3222', textAlign: 'center', marginBottom: 12 }}>
+          Paylaşım Yapmak İçin Katıl
+        </Text>
+        <Text style={{ fontSize: 15, color: '#7A6B5D', textAlign: 'center', lineHeight: 22, marginBottom: 28 }}>
+          Alıntı ve inceleme paylaşmak için üye olmanız gerekiyor.
+        </Text>
+        <TouchableOpacity
+          style={{ backgroundColor: '#5E4B35', paddingVertical: 15, paddingHorizontal: 36, borderRadius: 16 }}
+          onPress={() => router.replace('/(auth)')}
+        >
+          <Text style={{ color: '#FAF8F5', fontSize: 16, fontWeight: '700' }}>Üye Ol / Giriş Yap</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
   
-  const [activeTab, setActiveTab] = useState<'menu' | 'quote'>('menu');
+  const [activeTab, setActiveTab] = useState<'menu' | 'quote' | 'review'>('menu');
   const [quoteContent, setQuoteContent] = useState('');
   const [bookTitle, setBookTitle] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleShareQuote = async () => {
+  const handleSharePost = async () => {
     if (!quoteContent.trim()) {
-      Alert.alert('Hata', 'Lütfen bir alıntı metni girin.');
+      Alert.alert('Hata', 'Lütfen metni girin.');
       return;
     }
     if (!user) return;
@@ -27,14 +48,14 @@ export default function CreateScreen() {
     try {
       const { error } = await supabase.from('posts').insert({
         user_id: user.id,
-        type: 'quote',
+        type: activeTab === 'quote' ? 'quote' : 'text',
         content: quoteContent.trim(),
         book_title: bookTitle.trim() || null,
       });
 
       if (error) throw error;
       
-      Alert.alert('Başarılı', 'Alıntınız paylaşıldı!');
+      Alert.alert('Başarılı', 'Paylaşımınız eklendi!');
       router.back();
     } catch (e: any) {
       Alert.alert('Hata', e.message);
@@ -47,13 +68,13 @@ export default function CreateScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => {
-          if (activeTab === 'quote') setActiveTab('menu');
+          if (activeTab !== 'menu') setActiveTab('menu');
           else router.back();
         }} style={styles.closeBtn}>
-          <Text style={{ fontSize: 24, color: colors.text }}>{activeTab === 'quote' ? '←' : '✕'}</Text>
+          <Text style={{ fontSize: 24, color: colors.text }}>{activeTab !== 'menu' ? '←' : '✕'}</Text>
         </TouchableOpacity>
         <Text style={[styles.title, { color: colors.text }]}>
-          {activeTab === 'quote' ? 'Alıntı Paylaş' : 'Yeni Paylaşım'}
+          {activeTab === 'quote' ? 'Alıntı Paylaş' : activeTab === 'review' ? 'İnceleme Yaz' : 'Yeni Paylaşım'}
         </Text>
         <View style={{ width: 24 }} />
       </View>
@@ -70,6 +91,16 @@ export default function CreateScreen() {
             </View>
           </TouchableOpacity>
 
+          <TouchableOpacity 
+            style={[styles.optionCard, { backgroundColor: colors.surfaceElevated, borderColor: Colors.border }]}
+            onPress={() => { setQuoteContent(''); setActiveTab('review'); }}
+          >
+            <View style={styles.optionTextContainer}>
+              <Text style={[styles.optionTitle, { color: colors.text }]}>İnceleme Yaz</Text>
+              <Text style={[styles.optionDesc, { color: colors.textSecondary }]}>Kitap hakkındaki düşüncelerinizi detaylıca aktarın.</Text>
+            </View>
+          </TouchableOpacity>
+
           <TouchableOpacity style={[styles.optionCard, { backgroundColor: colors.surfaceElevated, borderColor: Colors.border }]}>
             <View style={styles.optionTextContainer}>
               <Text style={[styles.optionTitle, { color: colors.text }]}>Kitap Güncelle</Text>
@@ -79,11 +110,11 @@ export default function CreateScreen() {
         </View>
       ) : (
         <View style={styles.formContent}>
-          <Text style={[styles.label, { color: colors.text }]}>Alıntı Metni</Text>
+          <Text style={[styles.label, { color: colors.text }]}>{activeTab === 'quote' ? 'Alıntı Metni' : 'İnceleme Metni'}</Text>
           <TextInput
             style={[styles.inputArea, { backgroundColor: colors.surfaceElevated, color: colors.text, borderColor: Colors.border }]}
             multiline
-            placeholder="Kitaptan harika bir söz..."
+            placeholder={activeTab === 'quote' ? "Kitaptan harika bir söz..." : "Bu kitap bana şunu hissettirdi..."}
             placeholderTextColor={colors.textMuted}
             value={quoteContent}
             onChangeText={setQuoteContent}
@@ -100,7 +131,7 @@ export default function CreateScreen() {
 
           <TouchableOpacity 
             style={[styles.submitBtn, { backgroundColor: Colors.primary }]}
-            onPress={handleShareQuote}
+            onPress={handleSharePost}
             disabled={loading}
           >
             {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>Paylaş</Text>}

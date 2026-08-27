@@ -8,9 +8,11 @@ interface AuthContextValue {
   user: User | null;
   profile: Profile | null;
   loading: boolean;
+  isGuest: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
+  signInAsGuest: () => void;
   refreshProfile: () => Promise<void>;
 }
 
@@ -20,6 +22,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isGuest, setIsGuest] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -83,6 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Session'ı anında set et ki redirect hemen çalışsın
       if (data.session) {
         setSession(data.session);
+        setIsGuest(false);
         if (data.user) fetchProfile(data.user.id);
       }
       return { error: null };
@@ -125,10 +129,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
     setSession(null);
     setProfile(null);
+    setIsGuest(false);
   };
 
   const refreshProfile = async () => {
     if (session?.user) await fetchProfile(session.user.id);
+  };
+
+  const signInAsGuest = () => {
+    setIsGuest(true);
   };
 
   return (
@@ -138,9 +147,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user: session?.user ?? null,
         profile,
         loading,
+        isGuest,
         signIn,
         signUp,
         signOut,
+        signInAsGuest,
         refreshProfile,
       }}
     >

@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   avatar_url TEXT,
   bio TEXT,
   reading_goal INTEGER DEFAULT 20,
+  coins INTEGER DEFAULT 0,
   created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
 
@@ -385,3 +386,50 @@ CREATE POLICY "Herkes profilleri görebilir"
   ON public.profiles FOR SELECT
   TO authenticated
   USING (true);
+
+-- =============================================
+-- Gamification (Oyunlaştırma) Trigger'ları
+-- =============================================
+
+-- 1. Kitap eklendiğinde (-2) / Güncellendiğinde durumuna göre Altın
+CREATE OR REPLACE FUNCTION public.handle_book_gamification()
+RETURNS TRIGGER AS $$
+BEGIN
+  -- Yeni ekleme (-2 Altın)
+  IF (TG_OP = 'INSERT') THEN
+    UPDATE public.profiles SET coins = coins - 2 WHERE id = NEW.user_id;
+  -- Güncelleme
+  ELSIF (TG_OP = 'UPDATE' AND OLD.status IS DISTINCT FROM NEW.status) THEN
+    IF (NEW.status = 'completed') THEN
+      UPDATE public.profiles SET coins = coins + 3 WHERE id = NEW.user_id;
+    ELSIF (NEW.status = 'abandoned') THEN
+      UPDATE public.profiles SET coins = coins + 1 WHERE id = NEW.user_id;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS book_gamification_trigger ON public.user_books;
+CREATE TRIGGER book_gamification_trigger
+  AFTER INSERT OR UPDATE ON public.user_books
+  FOR EACH ROW EXECUTE PROCEDURE public.handle_book_gamification();
+
+-- 2. Post (Alıntı/İnceleme) paylaşıldığında Altın
+CREATE OR REPLACE FUNCTION public.handle_post_gamification()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF (NEW.type = 'quote') THEN
+    UPDATE public.profiles SET coins = coins + 1 WHERE id = NEW.user_id;
+  ELSE
+    UPDATE public.profiles SET coins = coins + 5 WHERE id = NEW.user_id;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS post_gamification_trigger ON public.posts;
+CREATE TRIGGER post_gamification_trigger
+  AFTER INSERT ON public.posts
+  FOR EACH ROW EXECUTE PROCEDURE public.handle_post_gamification();
+

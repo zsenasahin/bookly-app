@@ -1,111 +1,111 @@
-// 1000Kitap Inspired Design System
+// Çevrimiçi Kütüphane Design System - Earthy Tones
 
 export const Colors = {
   // ─── Backgrounds ───────────────────────────────
-  background: '#F5F7FA',       // Light gray background like most social apps
+  background: '#F5F5DC',       // Bej (Beige)
   surface: '#FFFFFF',
-  surfaceElevated: '#FFFFFF',  // White cards
-  surfaceHighlight: '#F0F2F5',
+  surfaceElevated: '#FAF8F5',  
+  surfaceHighlight: '#E8E4D9',
   overlay: 'rgba(0,0,0,0.5)',
 
-  // ─── Primary — 1K Green ──────────────────
-  primary: '#14926C',          // 1K signature green
-  primaryLight: '#2AA580',
-  primaryDark: '#0F7053',
-  primarySurface: '#E8F5F1',   // Very light green for backgrounds
-  primaryMuted: '#8ACFB8',
+  // ─── Primary — Khaki ───────────────────────────
+  primary: '#556B2F',          // Haki Yeşili (Khaki)
+  primaryLight: '#6B8E23',
+  primaryDark: '#3A4B1F',
+  primarySurface: '#E8EDDF',   
+  primaryMuted: '#9BA986',
 
   // ─── Secondary / Accents ────────────────────────
-  secondary: '#5C6A7A',        // Slate gray
-  secondaryLight: '#8A97A6',
-  secondaryDark: '#384452',
-  secondarySurface: '#F1F3F6',
+  secondary: '#8B7355',        // Kahverengi (Brown)
+  secondaryLight: '#A68B6A',
+  secondaryDark: '#5E4B35',
+  secondarySurface: '#F0EBE1',
 
   // ─── Accents ────────────────────────────────────
-  accent: '#F39C12',           // Orange/Yellow for stars/highlights
-  accentLight: '#F8C471',
-  accentDark: '#D68910',
-  accentSurface: '#FEF5E7',    
+  accent: '#D4AF37',           // Sarı / Altın (Yellow/Gold)
+  accentLight: '#E6C762',
+  accentDark: '#AA8A29',
+  accentSurface: '#F9F5E6',    
 
   // ─── Text ───────────────────────────────────────
-  text: '#1C2126',             // Very dark gray/black
-  textSecondary: '#667483',    // Medium gray
-  textMuted: '#A0ABB5',        // Light gray
+  text: '#3E3222',             // Koyu Kahve
+  textSecondary: '#7A6B5D',    
+  textMuted: '#B0A396',        
   textInverse: '#FFFFFF',
   textOnPrimary: '#FFFFFF',
 
   // ─── Borders ────────────────────────────────────
-  border: '#E8EAED',
-  borderLight: '#F1F3F5',
+  border: '#D9D2C5',
+  borderLight: '#EBE5D9',
 
   // ─── Reading Status ─────────────────────────────
-  want_to_read: '#5C6A7A',
-  reading: '#F39C12',
-  completed: '#14926C',
-  abandoned: '#E74C3C',
+  want_to_read: '#8B7355',
+  reading: '#D4AF37',
+  completed: '#556B2F',
+  abandoned: '#8C7A6B',
 
   status: {
-    want_to_read: '#5C6A7A',
-    reading: '#F39C12',
-    completed: '#14926C',
-    abandoned: '#E74C3C',
+    want_to_read: '#8B7355',
+    reading: '#D4AF37',
+    completed: '#556B2F',
+    abandoned: '#8C7A6B',
   },
 
   // ─── UI ─────────────────────────────────────────
-  tabBar: '#FFFFFF',
-  star: '#F39C12',
+  tabBar: '#FAF8F5',
+  star: '#D4AF37',
   like: '#E74C3C',
   white: '#FFFFFF',
   black: '#000000',
 };
 
-// Dark theme (adapted for green primary)
+// Dark theme
 export const DarkColors = {
-  background: '#0D1117',
-  surface: '#161B22',
-  surfaceElevated: '#21262D',
-  surfaceHighlight: '#30363D',
+  background: '#2B2620',       // Koyu Kahve
+  surface: '#38322B',
+  surfaceElevated: '#453E36',
+  surfaceHighlight: '#544D44',
   overlay: 'rgba(0,0,0,0.7)',
 
-  primary: '#2AA580',
-  primaryLight: '#3EBF99',
-  primaryDark: '#14926C',
-  primarySurface: '#122B24',
-  primaryMuted: '#1A5C4A',
+  primary: '#6B8E23',          // Açık Haki
+  primaryLight: '#8FBC8F',
+  primaryDark: '#556B2F',
+  primarySurface: '#2F3624',
+  primaryMuted: '#4F5E3D',
 
-  secondary: '#8A97A6',
-  secondaryLight: '#A3B0BF',
-  secondaryDark: '#5C6A7A',
-  secondarySurface: '#2D333B',
+  secondary: '#A68B6A',        // Açık Kahverengi
+  secondaryLight: '#C4A98A',
+  secondaryDark: '#8B7355',
+  secondarySurface: '#453C31',
 
-  accent: '#F8C471',
-  accentLight: '#FAD7A1',
-  accentDark: '#F39C12',
-  accentSurface: '#4A3614',
+  accent: '#E6C762',           // Altın
+  accentLight: '#F5DE8F',
+  accentDark: '#D4AF37',
+  accentSurface: '#4D4122',
 
-  text: '#F0F6FC',
-  textSecondary: '#8B949E',
-  textMuted: '#6E7681',
-  textInverse: '#0D1117',
+  text: '#F5F5DC',             // Bej
+  textSecondary: '#C4B9A9',
+  textMuted: '#8A8175',
+  textInverse: '#2B2620',
   textOnPrimary: '#FFFFFF',
 
-  border: '#30363D',
-  borderLight: '#21262D',
+  border: '#544D44',
+  borderLight: '#453E36',
 
-  want_to_read: '#8A97A6',
-  reading: '#F8C471',
-  completed: '#2AA580',
-  abandoned: '#E74C3C',
+  want_to_read: '#A68B6A',
+  reading: '#E6C762',
+  completed: '#6B8E23',
+  abandoned: '#8A8175',
 
   status: {
-    want_to_read: '#8A97A6',
-    reading: '#F8C471',
-    completed: '#2AA580',
-    abandoned: '#E74C3C',
+    want_to_read: '#A68B6A',
+    reading: '#E6C762',
+    completed: '#6B8E23',
+    abandoned: '#8A8175',
   },
 
-  tabBar: '#161B22',
-  star: '#F8C471',
+  tabBar: '#38322B',
+  star: '#E6C762',
   like: '#E74C3C',
   white: '#FFFFFF',
   black: '#000000',

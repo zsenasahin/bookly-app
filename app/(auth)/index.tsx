@@ -1,157 +1,179 @@
-import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Dimensions,
-  TouchableOpacity,
-} from 'react-native';
+import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'expo-router';
-import { useTheme } from '@/context/ThemeContext';
-import { Button } from '@/components/ui/Button';
-import { Colors } from '@/constants/Colors';
+import { useEffect, useRef } from 'react';
+import {
+  Animated,
+  Dimensions,
+  ImageBackground,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 
 const { width, height } = Dimensions.get('window');
 
 export default function WelcomeScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
+  const { signInAsGuest } = useAuth();
+
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(60)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 1000,
+        delay: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 900,
+        delay: 200,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, []);
 
   return (
-    <View style={[styles.container, { backgroundColor: Colors.background }]}>
-      {/* Decorative background blobs */}
-      <View style={styles.blobTop} />
-      <View style={styles.blobBottom} />
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" />
+      <ImageBackground
+        source={require('@/assets/images/onboarding.jpeg')}
+        style={styles.bg}
+        resizeMode="cover"
+      >
+        {/* Dark gradient overlay */}
+        <View style={styles.gradientOverlay} />
 
-      {/* Content */}
-      <View style={styles.content}>
-        {/* Logo */}
-        <View style={styles.logoArea}>
-          <View style={styles.logoBox}>
-            <Text style={styles.logoEmoji}>📖</Text>
+        {/* Content */}
+        <Animated.View
+          style={[
+            styles.content,
+            { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+          ]}
+        >
+          {/* App Name */}
+          <View style={styles.titleArea}>
+            <Text style={styles.appName}>Çevrimiçi Kütüphane</Text>
           </View>
-          <Text style={styles.appName}>Bookly</Text>
-          <Text style={styles.tagline}>
-            Okuma yolculuğunuz,{'\n'}zarif bir şekilde
-          </Text>
-        </View>
 
-        {/* Features */}
-        <View style={styles.features}>
-          {[
-            { icon: '🔍', text: 'Milyonlarca kitap arasında keşfet' },
-            { icon: '📚', text: 'Kişisel kütüphaneni oluştur' },
-            { icon: '✨', text: 'Okuma hedeflerini takip et' },
-          ].map((item, i) => (
-            <View key={i} style={[styles.featureRow, { backgroundColor: 'rgba(255,255,255,0.7)', borderColor: Colors.border }]}>
-              <Text style={styles.featureIcon}>{item.icon}</Text>
-              <Text style={[styles.featureText, { color: Colors.text }]}>{item.text}</Text>
-            </View>
-          ))}
-        </View>
+          {/* Action Buttons */}
+          <View style={styles.actions}>
+            <TouchableOpacity
+              style={styles.primaryBtn}
+              onPress={() => router.push('/(auth)/register')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.primaryBtnText}>Hesap Oluştur</Text>
+            </TouchableOpacity>
 
-        {/* Actions */}
-        <View style={styles.actions}>
-          <Button
-            title="Hesap Oluştur"
-            variant="primary"
-            size="lg"
-            style={styles.btnFull}
-            onPress={() => router.push('/(auth)/register')}
-          />
-          <TouchableOpacity
-            style={[styles.loginBtn, { borderColor: Colors.primary }]}
-            onPress={() => router.push('/(auth)/login')}
-            activeOpacity={0.8}
-          >
-            <Text style={[styles.loginBtnText, { color: Colors.primary }]}>Giriş Yap</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+            <TouchableOpacity
+              style={styles.secondaryBtn}
+              onPress={() => router.push('/(auth)/login')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.secondaryBtnText}>Giriş Yap</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.guestLink}
+              onPress={() => {
+                signInAsGuest();
+                router.replace('/(tabs)');
+              }}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.guestLinkText}>Üye olmadan devam et</Text>
+            </TouchableOpacity>
+          </View>
+        </Animated.View>
+      </ImageBackground>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  blobTop: {
-    position: 'absolute',
-    width: 320,
-    height: 320,
-    borderRadius: 160,
-    backgroundColor: Colors.primarySurface,
-    top: -100,
-    right: -80,
-    opacity: 0.8,
-    transform: [{ scaleY: 0.75 }],
-  },
-  blobBottom: {
-    position: 'absolute',
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    backgroundColor: Colors.accentSurface,
-    bottom: 60,
-    left: -80,
-    opacity: 0.7,
-    transform: [{ scaleX: 1.2 }],
+  bg: { flex: 1, width, height },
+  gradientOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(30, 20, 10, 0.45)',
   },
   content: {
     flex: 1,
+    justifyContent: 'flex-end',
     paddingHorizontal: 28,
-    paddingTop: 80,
-    paddingBottom: 52,
-    justifyContent: 'space-between',
+    paddingBottom: 60,
   },
-  logoArea: { alignItems: 'center', gap: 18 },
-  logoBox: {
-    width: 92,
-    height: 92,
-    borderRadius: 24,
-    backgroundColor: Colors.primary,
+  titleArea: {
     alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.35,
-    shadowRadius: 20,
-    elevation: 14,
+    marginBottom: 48,
   },
-  logoEmoji: { fontSize: 44 },
+  appIcon: {
+    fontSize: 52,
+    marginBottom: 16,
+  },
   appName: {
-    fontSize: 38,
+    fontSize: 30,
     fontWeight: '800',
-    color: Colors.text,
+    color: '#FAF8F5',
     letterSpacing: -0.5,
-    marginTop: 4,
+    textAlign: 'center',
+    marginBottom: 12,
+    textShadowColor: 'rgba(0,0,0,0.4)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 8,
   },
   tagline: {
-    fontSize: 16,
-    color: Colors.textSecondary,
+    fontSize: 15,
+    color: 'rgba(245, 240, 230, 0.85)',
     textAlign: 'center',
-    lineHeight: 24,
+    lineHeight: 22,
     fontStyle: 'italic',
   },
-  features: { gap: 11, marginTop: 8 },
-  featureRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    borderRadius: 14,
+  actions: {
+    gap: 12,
+  },
+  primaryBtn: {
+    backgroundColor: 'rgba(62, 40, 20, 0.80)',
     borderWidth: 1,
-  },
-  featureIcon: { fontSize: 22 },
-  featureText: { fontSize: 14, fontWeight: '500', flex: 1, lineHeight: 20 },
-  actions: { gap: 12 },
-  btnFull: { width: '100%' },
-  loginBtn: {
-    width: '100%',
+    borderColor: 'rgba(212, 175, 55, 0.5)',
     paddingVertical: 17,
-    borderRadius: 14,
-    borderWidth: 1.5,
+    borderRadius: 16,
     alignItems: 'center',
   },
-  loginBtnText: { fontSize: 17, fontWeight: '600' },
+  primaryBtnText: {
+    color: '#FAF8F5',
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
+  secondaryBtn: {
+    backgroundColor: 'rgba(255, 252, 245, 0.15)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 252, 245, 0.55)',
+    paddingVertical: 17,
+    borderRadius: 16,
+    alignItems: 'center',
+  },
+  secondaryBtnText: {
+    color: '#FAF8F5',
+    fontSize: 17,
+    fontWeight: '600',
+    letterSpacing: 0.3,
+  },
+  guestLink: {
+    alignItems: 'center',
+    paddingVertical: 10,
+    marginTop: 4,
+  },
+  guestLinkText: {
+    color: 'rgba(245, 240, 230, 0.65)',
+    fontSize: 14,
+    textDecorationLine: 'underline',
+  },
 });

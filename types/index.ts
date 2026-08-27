@@ -6,6 +6,7 @@ export interface Profile {
   avatar_url: string | null;
   bio?: string;
   reading_goal?: number;
+  coins?: number;
   created_at: string;
 }
 
@@ -137,12 +138,12 @@ export const STATUS_LABELS: Record<ReadingStatus, string> = {
   abandoned: 'Yarım Bıraktım',
 };
 
-// Bookly warm literary palette — forest green, gold, burgundy, brown
+// Çevrimiçi Kütüphane Theme - Brown, Beige, Yellow, Khaki
 export const STATUS_COLORS: Record<ReadingStatus, string> = {
-  want_to_read: '#2D5A3D',
-  reading: '#B8792A',
-  completed: '#7A2535',
-  abandoned: '#6B4F3A',
+  want_to_read: '#8B7355',   // Kahverengi (Brown)
+  reading: '#D4AF37',        // Sarı / Altın (Yellow/Gold)
+  completed: '#556B2F',      // Haki Yeşili (Khaki)
+  abandoned: '#8C7A6B',      // Soluk Kahverengi/Bej (Muted Brown)
 };
 
 export const STATUS_EMOJI: Record<ReadingStatus, string> = {

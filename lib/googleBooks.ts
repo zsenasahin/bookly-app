@@ -50,7 +50,9 @@ export async function searchBooks(
     ...(API_KEY ? { key: API_KEY } : {}),
   });
 
-  const response = await fetch(`${BASE_URL}/volumes?${params}`);
+  const url = `${BASE_URL}/volumes?${params.toString()}`;
+  console.log('Fetching Google Books API:', url);
+  const response = await fetch(url);
 
   if (!response.ok) {
     throw new Error(`Google Books API hatası: ${response.status}`);
@@ -77,7 +79,9 @@ export async function searchBooksAll(
     ...(API_KEY ? { key: API_KEY } : {}),
   });
 
-  const response = await fetch(`${BASE_URL}/volumes?${params}`);
+  const url = `${BASE_URL}/volumes?${params.toString()}`;
+  console.log('Fetching Google Books API (All):', url);
+  const response = await fetch(url);
 
   if (!response.ok) {
     throw new Error(`Google Books API hatası: ${response.status}`);

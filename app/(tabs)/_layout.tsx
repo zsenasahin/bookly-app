@@ -2,15 +2,12 @@ import { Redirect, Tabs, useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 import { Colors } from '@/constants/Colors';
-import { View, Text, ActivityIndicator, Platform, TouchableOpacity } from 'react-native';
+import { View, Text, ActivityIndicator, Platform, TouchableOpacity, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-// Removed floating CreateButton for a cleaner 1K style
-
 export default function TabLayout() {
-  const { session, loading } = useAuth();
+  const { session, loading, isGuest } = useAuth();
   const { colors } = useTheme();
-  const router = useRouter();
 
   if (loading) {
     return (
@@ -20,7 +17,7 @@ export default function TabLayout() {
     );
   }
 
-  if (!session) return <Redirect href="/(auth)" />;
+  if (!session && !isGuest) return <Redirect href="/(auth)" />;
 
   return (
     <Tabs
@@ -30,21 +27,21 @@ export default function TabLayout() {
           backgroundColor: colors.surface,
           borderTopColor: Colors.border,
           borderTopWidth: 1,
-          height: Platform.OS === 'ios' ? 85 : 65,
-          paddingBottom: Platform.OS === 'ios' ? 26 : 10,
-          shadowColor: '#000',
+          height: Platform.OS === 'ios' ? 88 : 68,
+          paddingBottom: Platform.OS === 'ios' ? 28 : 10,
+          shadowColor: '#3E3222',
           shadowOffset: { width: 0, height: -2 },
-          shadowOpacity: 0.04,
-          shadowRadius: 8,
-          elevation: 10,
+          shadowOpacity: 0.08,
+          shadowRadius: 12,
+          elevation: 12,
         },
         tabBarShowLabel: true,
         tabBarActiveTintColor: Colors.primary,
         tabBarInactiveTintColor: Colors.textMuted,
         tabBarLabelStyle: {
           fontSize: 10,
-          fontFamily: 'Inter_500Medium',
-          marginTop: -4,
+          fontWeight: '600',
+          marginTop: -3,
         },
       }}
     >
@@ -53,27 +50,43 @@ export default function TabLayout() {
         options={{
           title: 'Anasayfa',
           tabBarIcon: ({ focused, color }) => (
-            <Ionicons name={focused ? 'home' : 'home-outline'} size={24} color={color} />
+            <Ionicons name={focused ? 'home' : 'home-outline'} size={23} color={color} />
           ),
         }}
       />
       <Tabs.Screen
         name="explore"
         options={{
-          title: 'Keşfet',
+          title: 'Arama',
           tabBarIcon: ({ focused, color }) => (
-            <Ionicons name={focused ? 'search' : 'search-outline'} size={24} color={color} />
+            <Ionicons name={focused ? 'search' : 'search-outline'} size={23} color={color} />
           ),
         }}
       />
-      
+
       <Tabs.Screen
         name="create"
         options={{
           title: 'Paylaş',
           tabBarIcon: ({ focused, color }) => (
-            <Ionicons name={focused ? 'add-circle' : 'add-circle-outline'} size={24} color={color} />
+            <View style={{
+              width: 52,
+              height: 52,
+              borderRadius: 26,
+              backgroundColor: Colors.primary,
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 6,
+              shadowColor: Colors.primary,
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: 0.4,
+              shadowRadius: 8,
+              elevation: 8,
+            }}>
+              <Ionicons name="add" size={28} color="#FFF" />
+            </View>
           ),
+          tabBarLabel: () => null,
         }}
       />
 
@@ -82,7 +95,7 @@ export default function TabLayout() {
         options={{
           title: 'Kitaplık',
           tabBarIcon: ({ focused, color }) => (
-            <Ionicons name={focused ? 'library' : 'library-outline'} size={24} color={color} />
+            <Ionicons name={focused ? 'library' : 'library-outline'} size={23} color={color} />
           ),
         }}
       />
@@ -91,7 +104,7 @@ export default function TabLayout() {
         options={{
           title: 'Profil',
           tabBarIcon: ({ focused, color }) => (
-            <Ionicons name={focused ? 'person' : 'person-outline'} size={24} color={color} />
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={23} color={color} />
           ),
         }}
       />

@@ -8,11 +8,10 @@ import {
   Platform,
   TouchableOpacity,
   Alert,
+  StatusBar,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
-import { useTheme } from '@/context/ThemeContext';
-import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Colors } from '@/constants/Colors';
 
@@ -57,83 +56,82 @@ export default function RegisterScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: Colors.background }}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <ScrollView
-        contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <TouchableOpacity style={styles.back} onPress={() => router.back()}>
-          <Text style={[styles.backText, { color: Colors.textSecondary }]}>← Geri</Text>
-        </TouchableOpacity>
-
-        <View style={styles.header}>
-          <Text style={styles.title}>Hesap Oluştur</Text>
-          <Text style={[styles.subtitle, { color: Colors.textSecondary }]}>
-            Okuma serüveninize başlayın
-          </Text>
-        </View>
-
-        <View style={styles.form}>
-          <Input
-            label="Ad Soyad"
-            placeholder="Adınız Soyadınız"
-            autoCapitalize="words"
-            autoComplete="name"
-            value={fullName}
-            onChangeText={setFullName}
-            error={errors.fullName}
-          />
-          <Input
-            label="E-posta"
-            placeholder="ornek@email.com"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoComplete="email"
-            value={email}
-            onChangeText={setEmail}
-            error={errors.email}
-          />
-          <Input
-            label="Şifre"
-            placeholder="En az 6 karakter"
-            isPassword
-            value={password}
-            onChangeText={setPassword}
-            error={errors.password}
-          />
-          <Input
-            label="Şifre Tekrar"
-            placeholder="Şifrenizi tekrar girin"
-            isPassword
-            value={passwordConfirm}
-            onChangeText={setPasswordConfirm}
-            error={errors.passwordConfirm}
-          />
-        </View>
-
-        <Button
-          title="Hesap Oluştur"
-          variant="primary"
-          size="lg"
-          loading={loading}
-          onPress={handleRegister}
-          style={styles.submitBtn}
-        />
-
-        <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: Colors.textSecondary }]}>
-            Zaten hesabınız var mı?{' '}
-          </Text>
-          <TouchableOpacity onPress={() => router.replace('/(auth)/login')}>
-            <Text style={[styles.footerLink, { color: Colors.primary }]}>Giriş Yap</Text>
+    <View style={styles.container}>
+      <StatusBar barStyle="dark-content" />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView
+          contentContainerStyle={styles.scroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <TouchableOpacity style={styles.back} onPress={() => router.back()}>
+            <Text style={styles.backText}>← Geri</Text>
           </TouchableOpacity>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+
+          <View style={styles.header}>
+            <Text style={styles.emoji}>📚</Text>
+            <Text style={styles.title}>Hesap Oluştur</Text>
+            <Text style={styles.subtitle}>Okuma serüveninize başlayın</Text>
+          </View>
+
+          <View style={styles.form}>
+            <Input
+              label="Ad Soyad"
+              placeholder="Adınız Soyadınız"
+              autoCapitalize="words"
+              autoComplete="name"
+              value={fullName}
+              onChangeText={setFullName}
+              error={errors.fullName}
+            />
+            <Input
+              label="E-posta"
+              placeholder="ornek@email.com"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+              value={email}
+              onChangeText={setEmail}
+              error={errors.email}
+            />
+            <Input
+              label="Şifre"
+              placeholder="En az 6 karakter"
+              isPassword
+              value={password}
+              onChangeText={setPassword}
+              error={errors.password}
+            />
+            <Input
+              label="Şifre Tekrar"
+              placeholder="Şifrenizi tekrar girin"
+              isPassword
+              value={passwordConfirm}
+              onChangeText={setPasswordConfirm}
+              error={errors.passwordConfirm}
+            />
+          </View>
+
+          <TouchableOpacity
+            style={[styles.registerBtn, loading && { opacity: 0.6 }]}
+            onPress={handleRegister}
+            disabled={loading}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.registerBtnText}>
+              {loading ? 'Hesap oluşturuluyor...' : 'Hesap Oluştur'}
+            </Text>
+          </TouchableOpacity>
+
+          <View style={styles.footer}>
+            <Text style={styles.footerText}>Zaten hesabınız var mı? </Text>
+            <TouchableOpacity onPress={() => router.replace('/(auth)/login')}>
+              <Text style={styles.footerLink}>Giriş Yap</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -145,31 +143,52 @@ function translateError(msg: string): string {
 }
 
 const styles = StyleSheet.create({
-  container: {
+  container: { flex: 1, backgroundColor: '#FAF8F5' },
+  scroll: {
     flexGrow: 1,
-    paddingHorizontal: 26,
-    paddingTop: 60,
-    paddingBottom: 44,
-    backgroundColor: Colors.background,
+    paddingHorizontal: 28,
+    paddingTop: 56,
+    paddingBottom: 48,
   },
-  back: { alignSelf: 'flex-start', marginBottom: 32 },
-  backText: { fontSize: 16, fontWeight: '500' },
+  back: { alignSelf: 'flex-start', marginBottom: 28 },
+  backText: { fontSize: 16, color: '#7A6B5D', fontWeight: '500' },
+
   header: { marginBottom: 36, gap: 8 },
+  emoji: { fontSize: 36, marginBottom: 4 },
   title: {
-    fontSize: 34,
+    fontSize: 32,
     fontWeight: '800',
-    color: Colors.text,
+    color: '#3E3222',
     letterSpacing: -0.5,
-    lineHeight: 42,
   },
-  subtitle: { fontSize: 16, lineHeight: 24 },
-  form: { gap: 18, marginBottom: 28 },
-  submitBtn: { width: '100%' },
+  subtitle: { fontSize: 15, color: '#7A6B5D', lineHeight: 22 },
+
+  form: { gap: 16, marginBottom: 28 },
+
+  registerBtn: {
+    backgroundColor: '#5E4B35',
+    paddingVertical: 17,
+    borderRadius: 16,
+    alignItems: 'center',
+    marginBottom: 12,
+    shadowColor: '#3E3222',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  registerBtnText: {
+    color: '#FAF8F5',
+    fontSize: 17,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: 26,
+    marginTop: 20,
   },
-  footerText: { fontSize: 14 },
-  footerLink: { fontSize: 14, fontWeight: '700' },
+  footerText: { fontSize: 14, color: '#7A6B5D' },
+  footerLink: { fontSize: 14, fontWeight: '700', color: Colors.primary },
 });

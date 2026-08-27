@@ -33,7 +33,7 @@ const ALL_STATUSES: ReadingStatus[] = ['want_to_read', 'reading', 'completed', '
 
 export default function BookDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user } = useAuth();
+  const { user, isGuest } = useAuth();
   const { colors } = useTheme();
   const router = useRouter();
 
@@ -69,7 +69,7 @@ export default function BookDetailScreen() {
   useEffect(() => { fetchData(); }, [fetchData]);
 
   const saveBookToDb = async (bookData: Book) => {
-    await supabase.from('books').upsert({
+    const { error } = await supabase.from('books').upsert({
       id: bookData.google_books_id,
       google_books_id: bookData.google_books_id,
       title: bookData.title,
@@ -83,42 +83,82 @@ export default function BookDetailScreen() {
       language: bookData.language,
       isbn: bookData.isbn,
     });
+    if (error) {
+      console.error("Kitap veritabanına kaydedilemedi:", error);
+      throw error;
+    }
   };
 
   const handleStatusChange = async (status: ReadingStatus) => {
-    if (!book || !user) return;
+    if (!book || !user || isGuest) {
+      Alert.alert('Giriş Gerekli', 'Kitap eklemek için üye olmanız gerekiyor.', [
+        { text: 'İptal', style: 'cancel' },
+        { text: 'Giriş Yap', onPress: () => router.replace('/(auth)') },
+      ]);
+      return;
+    }
     setSaving(true);
     setShowStatusModal(false);
-    await saveBookToDb(book);
     
-    if (userBook) {
-      const { data } = await supabase
-        .from('user_books')
-        .update({
-          status,
-          updated_at: new Date().toISOString(),
-          ...(status === 'reading' && !userBook.started_at ? { started_at: new Date().toISOString() } : {}),
-          ...(status === 'completed' ? { finished_at: new Date().toISOString() } : {}),
-        })
-        .eq('id', userBook.id)
-        .select()
-        .single();
-      if (data) setUserBook(data);
-    } else {
-      const { data } = await supabase
-        .from('user_books')
-        .insert({
-          user_id: user.id,
-          book_id: book.google_books_id,
-          status,
-          started_at: status === 'reading' ? new Date().toISOString() : null,
-          finished_at: status === 'completed' ? new Date().toISOString() : null,
-        })
-        .select()
-        .single();
-      if (data) setUserBook(data);
+    try {
+      await saveBookToDb(book);
+      
+      if (userBook) {
+        const { data, error } = await supabase
+          .from('user_books')
+          .update({
+            status,
+            updated_at: new Date().toISOString(),
+            ...(status === 'reading' && !userBook.started_at ? { started_at: new Date().toISOString() } : {}),
+            ...(status === 'completed' ? { finished_at: new Date().toISOString() } : {}),
+          })
+          .eq('id', userBook.id)
+          .select()
+          .single();
+        if (error) throw error;
+        if (data) setUserBook(data);
+      } else {
+        const { data, error } = await supabase
+          .from('user_books')
+          .insert({
+            user_id: user.id,
+            book_id: book.google_books_id,
+            status,
+            started_at: status === 'reading' ? new Date().toISOString() : null,
+            finished_at: status === 'completed' ? new Date().toISOString() : null,
+          })
+          .select()
+          .single();
+        if (error) throw error;
+        if (data) setUserBook(data);
+      }
+    } catch (error: any) {
+      Alert.alert('Hata', error.message || 'Kitap eklenirken bir hata oluştu.');
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
+  };
+
+  const handleRemoveBook = async () => {
+    if (!userBook) return;
+    Alert.alert('Emin misiniz?', 'Bu kitabı kitaplığınızdan kaldırmak istediğinize emin misiniz?', [
+      { text: 'İptal', style: 'cancel' },
+      { 
+        text: 'Kaldır', 
+        style: 'destructive',
+        onPress: async () => {
+          setSaving(true);
+          const { error } = await supabase.from('user_books').delete().eq('id', userBook.id);
+          setSaving(false);
+          if (error) {
+            Alert.alert('Hata', error.message);
+          } else {
+            setUserBook(null);
+            setShowStatusModal(false);
+          }
+        }
+      }
+    ]);
   };
 
   const handleRatingChange = async (rating: number) => {
@@ -162,6 +202,10 @@ export default function BookDetailScreen() {
   };
 
   const handleSaveQuote = async () => {
+    if (isGuest) {
+      Alert.alert('Giriş Gerekli', 'Alıntı paylaşmak için üye olmanız gerekiyor.');
+      return;
+    }
     if (!user || !book || !quoteText.trim()) return;
     setSavingQuote(true);
     await saveBookToDb(book);
@@ -216,9 +260,11 @@ export default function BookDetailScreen() {
           <TouchableOpacity style={styles.circleBtn} onPress={() => router.back()}>
             <Feather name="chevron-left" size={24} color={Colors.primary} />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.circleBtn} onPress={() => setShowStatusModal(true)}>
-            <Feather name="more-horizontal" size={24} color={Colors.primary} />
-          </TouchableOpacity>
+          {userBook && (
+            <TouchableOpacity style={styles.circleBtn} onPress={() => setShowStatusModal(true)}>
+              <Feather name="more-horizontal" size={24} color={Colors.primary} />
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Hero Section */}
@@ -331,8 +377,28 @@ export default function BookDetailScreen() {
           </View>
         )}
 
-        <View style={{ height: 60 }} />
+        <View style={{ height: 100 }} />
       </ScrollView>
+
+      {/* Sticky Bottom Bar for adding to library */}
+      {!userBook && (
+        <View style={styles.bottomBar}>
+          <TouchableOpacity 
+            style={[styles.bottomPrimaryBtn, saving && { opacity: 0.7 }]} 
+            onPress={() => handleStatusChange('want_to_read')}
+            disabled={saving}
+          >
+            {saving ? (
+              <ActivityIndicator color="#fff" />
+            ) : (
+              <>
+                <Feather name="plus" size={20} color="#fff" />
+                <Text style={styles.bottomPrimaryBtnText}>Kitaplığa Ekle</Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Note modal */}
       <Modal visible={showNoteModal} transparent animationType="slide" onRequestClose={() => setShowNoteModal(false)}>
@@ -392,6 +458,19 @@ export default function BookDetailScreen() {
                   </TouchableOpacity>
                 );
               })}
+              
+              {userBook && (
+                <TouchableOpacity
+                  style={[styles.statusOption, { borderColor: '#E74C3C', marginTop: 12 }]}
+                  onPress={handleRemoveBook}
+                  activeOpacity={0.8}
+                >
+                  <Text style={{ fontSize: 20 }}>🗑️</Text>
+                  <Text style={[styles.statusOptionLabel, { color: '#E74C3C', fontFamily: 'Inter_600SemiBold' }]}>
+                    Kitaplıktan Kaldır
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         </Pressable>
@@ -404,6 +483,36 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   errorText: { fontSize: 16, fontFamily: 'Inter_400Regular' },
+  
+  bottomBar: {
+    position: 'absolute',
+    bottom: 0, left: 0, right: 0,
+    backgroundColor: '#FAF8F5',
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: Platform.OS === 'ios' ? 34 : 24,
+    borderTopWidth: 1,
+    borderColor: '#E8E1D7',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 10,
+  },
+  bottomPrimaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: Colors.primary,
+    paddingVertical: 16,
+    borderRadius: 14,
+  },
+  bottomPrimaryBtnText: {
+    color: '#fff',
+    fontSize: 16,
+    fontFamily: 'Inter_700Bold',
+  },
   
   topBar: {
     flexDirection: 'row',

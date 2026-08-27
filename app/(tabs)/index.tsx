@@ -40,10 +40,19 @@ export default function HomeScreen() {
       .order('updated_at', { ascending: false });
     if (booksData) setUserBooks(booksData as UserBook[]);
 
+    // Fetch user's followings
+    const { data: followings } = await supabase
+      .from('follows')
+      .select('following_id')
+      .eq('follower_id', user.id);
+    const followingIds = followings ? followings.map(f => f.following_id) : [];
+    const feedUserIds = [user.id, ...followingIds];
+
     // Paylaşımları çek
     const { data: postsData } = await supabase
       .from('posts')
       .select('*, user:profiles(full_name, username)')
+      .in('user_id', feedUserIds)
       .order('created_at', { ascending: false })
       .limit(20);
     if (postsData) setFeedPosts(postsData as any[]);
@@ -147,7 +156,7 @@ export default function HomeScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* ── Clean Header ── */}
       <View style={styles.header}>
-        <Text style={[styles.headerTitle, { color: Colors.primary }]}>Bookly</Text>
+        <Text style={[styles.headerTitle, { color: Colors.primary }]}>Çevrimiçi Kütüphane</Text>
       </View>
 
       <ScrollView

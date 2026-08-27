@@ -83,6 +83,7 @@ export default function ProfileScreen() {
   const username = profile?.username || displayName.split(' ')[0].toLowerCase();
   const bio = profile?.bio || 'Okumayı seven biri.';
   const readingGoal = profile?.reading_goal || 20;
+  const coins = profile?.coins || 0;
   const avatarLetter = displayName.charAt(0);
   const goalProgress = Math.min(100, Math.round((completedCount / readingGoal) * 100));
 
@@ -149,6 +150,10 @@ export default function ProfileScreen() {
                 <Text style={styles.statValue}>{followingCount}</Text>
                 <Text style={styles.statLabel}>Takip</Text>
               </View>
+              <View style={styles.statItem}>
+                <Text style={[styles.statValue, { color: Colors.accentDark }]}>{coins} 💰</Text>
+                <Text style={styles.statLabel}>Altın</Text>
+              </View>
             </View>
           </View>
           
@@ -183,12 +188,25 @@ export default function ProfileScreen() {
             </View>
             <Text style={styles.goalNumbers}>
               <Text style={{ fontFamily: 'Inter_700Bold', color: Colors.primary }}>{completedCount}</Text>
-              <Text style={{ color: '#8A7B72' }}> / {readingGoal}</Text>
+              <Text style={{ color: '#8A7B72' }}>/{readingGoal}</Text>
             </Text>
           </View>
           <View style={styles.goalBarBg}>
             <View style={[styles.goalBarFill, { width: `${goalProgress}%` }]} />
           </View>
+        </View>
+
+        {/* Kitaplık Butonu (Madem Kitaplık sekmesi kalktı, buraya koyalım) */}
+        <View style={{ paddingHorizontal: 20, marginBottom: 24 }}>
+          <TouchableOpacity 
+            style={styles.libraryBtn}
+            onPress={() => router.push('/library')}
+            activeOpacity={0.8}
+          >
+            <Feather name="book" size={18} color={Colors.primary} />
+            <Text style={styles.libraryBtnText}>Kitaplığım'a Git</Text>
+            <Feather name="chevron-right" size={18} color={Colors.primary} style={{ marginLeft: 'auto' }} />
+          </TouchableOpacity>
         </View>
 
         {/* Paylaşımlarım — 1K Tarzı Kart Listesi */}
@@ -404,6 +422,21 @@ const styles = StyleSheet.create({
     height: '100%',
     backgroundColor: Colors.primary,
     borderRadius: 3,
+  },
+  libraryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F3EFEA',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E8E1D7',
+    gap: 12,
+  },
+  libraryBtnText: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#2C231F',
   },
 
   /* Paylaşımlar — 1K Tarzı */
