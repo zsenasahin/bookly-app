@@ -112,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           id: data.user.id,
           full_name: fullName,
           username: email.split('@')[0],
+          coins: 100,
         });
         // Email onayı gerekmiyorsa session'ı anında set et
         if (data.session) {

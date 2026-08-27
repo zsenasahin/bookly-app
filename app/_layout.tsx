@@ -11,6 +11,8 @@ import { PlayfairDisplay_400Regular, PlayfairDisplay_600SemiBold, PlayfairDispla
 
 import { AuthProvider } from '@/context/AuthContext';
 import { ThemeProvider, useTheme } from '@/context/ThemeContext';
+import { CoinFxProvider } from '@/context/CoinFxContext';
+import { CoinFxOverlay } from '@/components/CoinFxOverlay';
 import { supabase } from '@/lib/supabase';
 
 SplashScreen.preventAutoHideAsync();
@@ -57,6 +59,7 @@ function RootLayoutContent() {
         <Stack.Screen name="book/[id]" options={{ presentation: 'modal', headerShown: false }} />
         <Stack.Screen name="+not-found" />
       </Stack>
+      <CoinFxOverlay />
     </>
   );
 }
@@ -65,7 +68,9 @@ export default function RootLayout() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <RootLayoutContent />
+        <CoinFxProvider>
+          <RootLayoutContent />
+        </CoinFxProvider>
       </AuthProvider>
     </ThemeProvider>
   );

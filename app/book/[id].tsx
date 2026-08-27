@@ -17,8 +17,17 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
-import { supabase } from '@/lib/supabase';
-import { getBookById } from '@/lib/googleBooks';
+import { useCoinFx } from '@/context/CoinFxContext';
+import { getBookById } from '@/lib/catalog';
+import {
+  createPost,
+  deleteUserBook,
+  fetchUserBook,
+  saveNotes,
+  setReadingStatus,
+  upsertRating,
+} from '@/lib/libraryDb';
+import { coinDeltaForLibraryChange, QUOTE_REWARD } from '@/lib/coins';
 import { Colors } from '@/constants/Colors';
 import {
   Book,
@@ -33,8 +42,9 @@ const ALL_STATUSES: ReadingStatus[] = ['want_to_read', 'reading', 'completed', '
 
 export default function BookDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user, isGuest } = useAuth();
+  const { user, isGuest, refreshProfile } = useAuth();
   const { colors } = useTheme();
+  const { play } = useCoinFx();
   const router = useRouter();
 
   const [book, setBook] = useState<Book | null>(null);
@@ -51,43 +61,30 @@ export default function BookDetailScreen() {
   const [savingQuote, setSavingQuote] = useState(false);
 
   const fetchData = useCallback(async () => {
-    if (!id || !user) return;
+    if (!id) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    const bookData = await getBookById(id);
-    setBook(bookData);
-    const { data: ubData } = await supabase
-      .from('user_books')
-      .select('*')
-      .eq('user_id', user.id)
-      .eq('book_id', id)
-      .maybeSingle();
-    setUserBook(ubData);
-    if (ubData?.notes) setNoteText(ubData.notes);
-    setLoading(false);
-  }, [id, user]);
+    try {
+      const bookData = await getBookById(id);
+      setBook(bookData);
+      if (user && !isGuest) {
+        const ubData = await fetchUserBook(user.id, id);
+        setUserBook(ubData);
+        if (ubData?.notes) setNoteText(ubData.notes);
+      } else {
+        setUserBook(null);
+      }
+    } catch (e) {
+      console.warn('Kitap detayı yüklenemedi:', e);
+      setBook(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [id, user, isGuest]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
-
-  const saveBookToDb = async (bookData: Book) => {
-    const { error } = await supabase.from('books').upsert({
-      id: bookData.google_books_id,
-      google_books_id: bookData.google_books_id,
-      title: bookData.title,
-      authors: bookData.authors,
-      description: bookData.description,
-      cover_url: bookData.cover_url,
-      publisher: bookData.publisher,
-      published_date: bookData.published_date,
-      page_count: bookData.page_count,
-      categories: bookData.categories,
-      language: bookData.language,
-      isbn: bookData.isbn,
-    });
-    if (error) {
-      console.error("Kitap veritabanına kaydedilemedi:", error);
-      throw error;
-    }
-  };
 
   const handleStatusChange = async (status: ReadingStatus) => {
     if (!book || !user || isGuest) {
@@ -101,37 +98,17 @@ export default function BookDetailScreen() {
     setShowStatusModal(false);
     
     try {
-      await saveBookToDb(book);
-      
-      if (userBook) {
-        const { data, error } = await supabase
-          .from('user_books')
-          .update({
-            status,
-            updated_at: new Date().toISOString(),
-            ...(status === 'reading' && !userBook.started_at ? { started_at: new Date().toISOString() } : {}),
-            ...(status === 'completed' ? { finished_at: new Date().toISOString() } : {}),
-          })
-          .eq('id', userBook.id)
-          .select()
-          .single();
-        if (error) throw error;
-        if (data) setUserBook(data);
-      } else {
-        const { data, error } = await supabase
-          .from('user_books')
-          .insert({
-            user_id: user.id,
-            book_id: book.google_books_id,
-            status,
-            started_at: status === 'reading' ? new Date().toISOString() : null,
-            finished_at: status === 'completed' ? new Date().toISOString() : null,
-          })
-          .select()
-          .single();
-        if (error) throw error;
-        if (data) setUserBook(data);
-      }
+      const wasNew = !userBook;
+      const data = await setReadingStatus({
+        userId: user.id,
+        book,
+        status,
+        existing: userBook,
+      });
+      setUserBook(data);
+      const delta = coinDeltaForLibraryChange(wasNew, status);
+      if (delta) play(delta);
+      await refreshProfile();
     } catch (error: any) {
       Alert.alert('Hata', error.message || 'Kitap eklenirken bir hata oluştu.');
     } finally {
@@ -148,13 +125,14 @@ export default function BookDetailScreen() {
         style: 'destructive',
         onPress: async () => {
           setSaving(true);
-          const { error } = await supabase.from('user_books').delete().eq('id', userBook.id);
-          setSaving(false);
-          if (error) {
-            Alert.alert('Hata', error.message);
-          } else {
+          try {
+            await deleteUserBook(userBook.id);
             setUserBook(null);
             setShowStatusModal(false);
+          } catch (error: any) {
+            Alert.alert('Hata', error.message);
+          } finally {
+            setSaving(false);
           }
         }
       }
@@ -162,43 +140,40 @@ export default function BookDetailScreen() {
   };
 
   const handleRatingChange = async (rating: number) => {
-    if (!book || !user) return;
-    await saveBookToDb(book);
-    
-    // Ensure userBook exists
-    if (userBook) {
-      const { data } = await supabase
-        .from('user_books')
-        .update({ rating })
-        .eq('id', userBook.id)
-        .select()
-        .single();
-      if (data) setUserBook(data);
-    } else {
-      const { data } = await supabase
-        .from('user_books')
-        .insert({
-          user_id: user.id,
-          book_id: book.google_books_id,
-          status: 'want_to_read',
-          rating
-        })
-        .select()
-        .single();
-      if (data) setUserBook(data);
+    if (!book || !user || isGuest) {
+      Alert.alert('Giriş Gerekli', 'Puan vermek için üye olmanız gerekiyor.');
+      return;
+    }
+    try {
+      const data = await upsertRating({
+        userId: user.id,
+        book,
+        rating,
+        existing: userBook,
+      });
+      setUserBook(data);
+    } catch (error: any) {
+      Alert.alert('Hata', error.message || 'Puan kaydedilemedi.');
     }
   };
 
   const handleSaveNote = async () => {
-    if (!userBook) return;
-    const { data } = await supabase
-      .from('user_books')
-      .update({ notes: noteText.trim() || null })
-      .eq('id', userBook.id)
-      .select()
-      .single();
-    if (data) setUserBook(data);
-    setShowNoteModal(false);
+    if (!book || !user || isGuest) {
+      Alert.alert('Giriş Gerekli', 'Not eklemek için üye olmanız gerekiyor.');
+      return;
+    }
+    try {
+      const data = await saveNotes({
+        userId: user.id,
+        book,
+        notes: noteText.trim() || null,
+        existing: userBook,
+      });
+      setUserBook(data);
+      setShowNoteModal(false);
+    } catch (error: any) {
+      Alert.alert('Hata', error.message || 'Not kaydedilemedi.');
+    }
   };
 
   const handleSaveQuote = async () => {
@@ -208,25 +183,22 @@ export default function BookDetailScreen() {
     }
     if (!user || !book || !quoteText.trim()) return;
     setSavingQuote(true);
-    await saveBookToDb(book);
-    
-    const { error } = await supabase
-      .from('posts')
-      .insert({
-        user_id: user.id,
-        book_id: book.google_books_id,
-        book_title: book.title,
+    try {
+      await createPost({
+        userId: user.id,
+        book,
         type: 'quote',
-        content: quoteText.trim()
+        content: quoteText.trim(),
       });
-      
-    if (error) {
-      Alert.alert('Hata', 'Alıntı paylaşılamadı.');
-    } else {
+      play(QUOTE_REWARD);
+      await refreshProfile();
       Alert.alert('Başarılı', 'Alıntınız profilde paylaşıldı!');
       setQuoteText('');
+    } catch {
+      Alert.alert('Hata', 'Alıntı paylaşılamadı.');
+    } finally {
+      setSavingQuote(false);
     }
-    setSavingQuote(false);
   };
 
   if (loading) {

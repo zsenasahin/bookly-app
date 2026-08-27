@@ -10,9 +10,9 @@ import {
   FlatList,
   Image,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect, useNavigation } from 'expo-router';
 import { useTheme } from '@/context/ThemeContext';
-import { searchBooksAll } from '@/lib/googleBooks';
+import { ensureCatalogSeeded, getBooksByShelf, searchBooksAll } from '@/lib/catalog';
 import { supabase } from '@/lib/supabase';
 import { Colors } from '@/constants/Colors';
 import { Book, Profile } from '@/types';
@@ -39,6 +39,31 @@ export default function ExploreScreen() {
   const [showAllTrending, setShowAllTrending] = useState(false);
   const [showAllClassics, setShowAllClassics] = useState(false);
   const isMounted = useRef(true);
+  const navigation = useNavigation();
+
+  const resetSearch = useCallback(() => {
+    setQuery('');
+    setSearched(false);
+    setBooks([]);
+    setUsers([]);
+    setSearchMode('books');
+    setLoading(false);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        resetSearch();
+      };
+    }, [resetSearch])
+  );
+
+  useEffect(() => {
+    const unsub = navigation.addListener('tabPress' as any, () => {
+      resetSearch();
+    });
+    return unsub;
+  }, [navigation, resetSearch]);
 
   useEffect(() => {
     isMounted.current = true;
@@ -47,16 +72,17 @@ export default function ExploreScreen() {
 
   const fetchInitialData = useCallback(async () => {
     try {
-      const [tRes, cRes] = await Promise.all([
-        searchBooksAll('bestsellers 2024', 0, 20),
-        searchBooksAll('subject:classic literature', 0, 20),
+      await ensureCatalogSeeded();
+      const [tBooks, cBooks] = await Promise.all([
+        getBooksByShelf('Trend', 20),
+        getBooksByShelf('Klasikler', 20),
       ]);
       if (isMounted.current) {
-        setTrending(tRes.books);
-        setClassics(cRes.books);
+        setTrending(tBooks);
+        setClassics(cBooks);
       }
     } catch (e) {
-      console.warn('Google Books fetch error:', e);
+      console.warn('Katalog yüklenemedi:', e);
     } finally {
       if (isMounted.current) {
         setLoadingInitial(false);
@@ -218,6 +244,12 @@ export default function ExploreScreen() {
             placeholder={searchMode === 'books' ? "Kitap veya yazar ara..." : "Kullanıcı ara..."}
             placeholderTextColor={colors.textSecondary}
             value={query}
+            onFocus={() => {
+              if (searched) resetSearch();
+            }}
+            onPressIn={() => {
+              if (searched) resetSearch();
+            }}
             onChangeText={(text) => {
               setQuery(text);
               if (text === '') { setSearched(false); }

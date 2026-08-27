@@ -16,6 +16,8 @@ import { Colors } from '@/constants/Colors';
 import { supabase } from '@/lib/supabase';
 import { Post, UserBook } from '@/types';
 import { Feather } from '@expo/vector-icons';
+import { CoinBadge } from '@/components/CoinBadge';
+import { FeedPostCard } from '@/components/FeedPostCard';
 
 export default function ProfileScreen() {
   const { user, profile, signOut } = useAuth();
@@ -151,8 +153,8 @@ export default function ProfileScreen() {
                 <Text style={styles.statLabel}>Takip</Text>
               </View>
               <View style={styles.statItem}>
-                <Text style={[styles.statValue, { color: Colors.accentDark }]}>{coins} 💰</Text>
-                <Text style={styles.statLabel}>Altın</Text>
+                <CoinBadge value={coins} compact />
+                <Text style={styles.statLabel}>Coin</Text>
               </View>
             </View>
           </View>
@@ -224,24 +226,7 @@ export default function ProfileScreen() {
           ) : (
             <View style={styles.postsList}>
               {myPosts.map(post => (
-                <View key={post.id} style={styles.postCard}>
-                  {/* Alıntı içeriği */}
-                  <View style={styles.postCardContent}>
-                    <View style={styles.quoteLine} />
-                    <View style={styles.postCardBody}>
-                      <Text style={styles.postQuoteText} numberOfLines={4}>
-                        "{post.content}"
-                      </Text>
-                      {post.book_title && (
-                        <View style={styles.postBookRow}>
-                          <Feather name="book-open" size={12} color={Colors.primaryMuted} />
-                          <Text style={styles.postBookTitle} numberOfLines={1}>{post.book_title}</Text>
-                        </View>
-                      )}
-                      <Text style={styles.postDate}>{timeAgo(post.created_at)}</Text>
-                    </View>
-                  </View>
-                </View>
+                <FeedPostCard key={post.id} post={post} />
               ))}
             </View>
           )}

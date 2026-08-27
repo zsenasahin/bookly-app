@@ -14,9 +14,11 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
-import { supabase } from '@/lib/supabase';
+import { useCoinFx } from '@/context/CoinFxContext';
 import { Colors } from '@/constants/Colors';
 import { UserBook } from '@/types';
+import { deleteUserBook, fetchUserBooks, updateUserBook } from '@/lib/libraryDb';
+import { coinDeltaForLibraryChange } from '@/lib/coins';
 import { Feather } from '@expo/vector-icons';
 
 const { width, height } = Dimensions.get('window');
@@ -302,7 +304,8 @@ function BookDetailModal({
 // Main Screen
 // ────────────────────────────────────────────
 export default function LibraryScreen() {
-  const { user, isGuest } = useAuth();
+  const { user, isGuest, refreshProfile } = useAuth();
+  const { play } = useCoinFx();
   const router = useRouter();
 
   const [userBooks, setUserBooks] = useState<UserBook[]>([]);
@@ -312,12 +315,12 @@ export default function LibraryScreen() {
 
   const fetchBooks = useCallback(async () => {
     if (!user || isGuest) return;
-    const { data, error } = await supabase
-      .from('user_books')
-      .select('*, book:books(*)')
-      .eq('user_id', user.id)
-      .order('updated_at', { ascending: false });
-    if (data) setUserBooks(data as UserBook[]);
+    try {
+      const data = await fetchUserBooks(user.id);
+      setUserBooks(data);
+    } catch (error: any) {
+      Alert.alert('Hata', error.message || 'Kitaplık yüklenemedi.');
+    }
   }, [user, isGuest]);
 
   useEffect(() => {
@@ -336,20 +339,26 @@ export default function LibraryScreen() {
   };
 
   const handleStatusChange = async (userBookId: string, newStatus: string) => {
-    const { error } = await supabase
-      .from('user_books')
-      .update({ status: newStatus, finished_at: new Date().toISOString() })
-      .eq('id', userBookId);
-    if (error) Alert.alert('Hata', error.message);
+    try {
+      await updateUserBook(userBookId, {
+        status: newStatus as UserBook['status'],
+        ...(newStatus === 'completed' ? { finished_at: new Date().toISOString() } : {}),
+      });
+      const delta = coinDeltaForLibraryChange(false, newStatus as UserBook['status']);
+      if (delta) play(delta);
+      await refreshProfile();
+    } catch (error: any) {
+      Alert.alert('Hata', error.message);
+    }
     await fetchBooks();
   };
 
   const handleDeleteBook = async (userBookId: string) => {
-    const { error } = await supabase
-      .from('user_books')
-      .delete()
-      .eq('id', userBookId);
-    if (error) Alert.alert('Hata', error.message);
+    try {
+      await deleteUserBook(userBookId);
+    } catch (error: any) {
+      Alert.alert('Hata', error.message);
+    }
     await fetchBooks();
   };
 

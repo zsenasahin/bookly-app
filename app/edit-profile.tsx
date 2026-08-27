@@ -8,7 +8,7 @@ import { Colors } from '@/constants/Colors';
 
 export default function EditProfileScreen() {
   const router = useRouter();
-  const { user, profile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const { colors } = useTheme();
 
   const [fullName, setFullName] = useState(profile?.full_name || '');
@@ -30,6 +30,7 @@ export default function EditProfileScreen() {
         .eq('id', user.id);
 
       if (error) throw error;
+      await refreshProfile();
       
       Alert.alert('Başarılı', 'Profiliniz güncellendi.');
       router.back();

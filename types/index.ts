@@ -32,7 +32,7 @@ export interface Post {
   user_id: string;
   book_id?: string;
   book_title?: string;
-  type: 'quote' | 'text';
+  type: 'quote' | 'text' | 'review' | 'book_log';
   content: string;
   created_at: string;
   user?: Profile;

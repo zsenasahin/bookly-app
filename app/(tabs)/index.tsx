@@ -15,6 +15,8 @@ import { supabase } from '@/lib/supabase';
 import { Colors } from '@/constants/Colors';
 import { UserBook, Post } from '@/types';
 import { Feather } from '@expo/vector-icons';
+import { CoinBadge } from '@/components/CoinBadge';
+import { FeedPostCard } from '@/components/FeedPostCard';
 
 export default function HomeScreen() {
   const { user, profile } = useAuth();
@@ -140,23 +142,12 @@ export default function HomeScreen() {
     return Math.min(100, Math.round((ub.current_page / ub.book.page_count) * 100));
   };
 
-  const timeAgo = (dateStr: string) => {
-    const diff = Date.now() - new Date(dateStr).getTime();
-    const mins = Math.floor(diff / 60000);
-    if (mins < 1) return 'az önce';
-    if (mins < 60) return `${mins}dk`;
-    const hours = Math.floor(mins / 60);
-    if (hours < 24) return `${hours}sa`;
-    const days = Math.floor(hours / 24);
-    if (days < 7) return `${days}g`;
-    return `${Math.floor(days / 7)}h`;
-  };
-
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* ── Clean Header ── */}
       <View style={styles.header}>
         <Text style={[styles.headerTitle, { color: Colors.primary }]}>Çevrimiçi Kütüphane</Text>
+        {profile ? <CoinBadge value={profile.coins ?? 0} compact /> : null}
       </View>
 
       <ScrollView
@@ -232,81 +223,40 @@ export default function HomeScreen() {
             </View>
           ) : (
             feedPosts.map(post => {
-              const username = post.user?.username || (post.user?.full_name || 'kullanici').toLowerCase().replace(/\s+/g, '');
               const isLiked = likedPosts.has(post.id);
               const isSaved = savedPosts.has(post.id);
               const likeCount = likeCounts[post.id] || 0;
               const commentCount = commentCounts[post.id] || 0;
 
               return (
-                <View key={post.id} style={[styles.postCard, { borderBottomColor: colors.surfaceHighlight }]}>
-                  {/* Post Header */}
-                  <View style={styles.postHeader}>
-                    <View style={[styles.postAvatar, { backgroundColor: Colors.primarySurface }]}>
-                      <Text style={{ fontSize: 13, color: Colors.primary, fontWeight: '700' }}>
-                        {post.user?.full_name?.charAt(0) || 'U'}
-                      </Text>
+                <FeedPostCard
+                  key={post.id}
+                  post={post}
+                  footer={
+                    <View style={styles.actionBar}>
+                      <TouchableOpacity style={styles.actionBtn} onPress={() => toggleLike(post.id)}>
+                        <Feather name="heart" size={18} color={isLiked ? '#E74C3C' : colors.textSecondary} />
+                        {likeCount > 0 && (
+                          <Text style={[styles.actionCount, { color: isLiked ? '#E74C3C' : colors.textSecondary }]}>
+                            {likeCount}
+                          </Text>
+                        )}
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.actionBtn}>
+                        <Feather name="message-circle" size={18} color={colors.textSecondary} />
+                        {commentCount > 0 && (
+                          <Text style={[styles.actionCount, { color: colors.textSecondary }]}>{commentCount}</Text>
+                        )}
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.actionBtn}>
+                        <Feather name="repeat" size={18} color={colors.textSecondary} />
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.actionBtn} onPress={() => toggleSave(post.id)}>
+                        <Feather name="bookmark" size={18} color={isSaved ? Colors.primary : colors.textSecondary} />
+                      </TouchableOpacity>
                     </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text }}>
-                        {post.user?.full_name || 'Bilinmeyen'}
-                      </Text>
-                      <Text style={{ fontSize: 12, color: colors.textMuted }}>
-                        @{username} · {timeAgo(post.created_at)}
-                      </Text>
-                    </View>
-                  </View>
-                  
-                  {/* Quote Content */}
-                  <View style={styles.postContent}>
-                    <Text style={[styles.quoteText, { color: colors.text }]}>"{post.content}"</Text>
-                    
-                    {post.book_title && (
-                      <View style={[styles.bookTag, { backgroundColor: Colors.primarySurface }]}>
-                        <Feather name="book-open" size={11} color={Colors.primary} />
-                        <Text style={[styles.bookTagText, { color: Colors.primary }]} numberOfLines={1}>
-                          {post.book_title}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                  
-                  {/* Action Bar: Beğen → Yorum → Tekrar Paylaş → Kaydet */}
-                  <View style={styles.actionBar}>
-                    <TouchableOpacity style={styles.actionBtn} onPress={() => toggleLike(post.id)}>
-                      <Feather 
-                        name={isLiked ? "heart" : "heart"} 
-                        size={18} 
-                        color={isLiked ? '#E74C3C' : colors.textSecondary} 
-                        style={isLiked ? { opacity: 1 } : {}}
-                      />
-                      {likeCount > 0 && (
-                        <Text style={[styles.actionCount, { color: isLiked ? '#E74C3C' : colors.textSecondary }]}>
-                          {likeCount}
-                        </Text>
-                      )}
-                    </TouchableOpacity>
-
-                    <TouchableOpacity style={styles.actionBtn}>
-                      <Feather name="message-circle" size={18} color={colors.textSecondary} />
-                      {commentCount > 0 && (
-                        <Text style={[styles.actionCount, { color: colors.textSecondary }]}>{commentCount}</Text>
-                      )}
-                    </TouchableOpacity>
-
-                    <TouchableOpacity style={styles.actionBtn}>
-                      <Feather name="repeat" size={18} color={colors.textSecondary} />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity style={styles.actionBtn} onPress={() => toggleSave(post.id)}>
-                      <Feather 
-                        name={isSaved ? "bookmark" : "bookmark"} 
-                        size={18} 
-                        color={isSaved ? Colors.primary : colors.textSecondary} 
-                      />
-                    </TouchableOpacity>
-                  </View>
-                </View>
+                  }
+                />
               );
             })
           )}
@@ -324,7 +274,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
     paddingHorizontal: 20,
     paddingTop: 55,
     paddingBottom: 15,
@@ -443,9 +393,9 @@ const styles = StyleSheet.create({
   actionBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 46,
     gap: 24,
     marginTop: 2,
+    paddingLeft: 0,
   },
   actionBtn: {
     flexDirection: 'row',
